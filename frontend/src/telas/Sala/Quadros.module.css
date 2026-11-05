@@ -56,6 +56,13 @@
   object-fit: contain;
 }
 
+/* A câmera enche o quadro: cortar a borda de um rosto custa menos que tarjas pretas. */
+.camera {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .frase {
   position: absolute;
   inset: 0;

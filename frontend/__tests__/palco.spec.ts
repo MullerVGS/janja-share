@@ -58,14 +58,23 @@ describe('montarPalco: recepção da tela', () => {
   })
 })
 
-describe('montarPalco: pessoa nunca tem imagem', () => {
-  it('uma câmera publicada não vira imagem de pessoa — o palco não tem quadro de pessoa', () => {
-    const eu = participanteFalso('ana-a1b2', 'Ana', [publicacaoFalsa(Track.Source.Camera)])
+describe('montarPalco: a câmera é a imagem da Pessoa', () => {
+  it('a câmera aberta vira a imagem do quadro da Pessoa, sem virar Tela', () => {
+    const camera = publicacaoFalsa(Track.Source.Camera)
+    const eu = participanteFalso('ana-a1b2', 'Ana', [camera])
     const palco = montarPalco(salaFalsa(eu))
 
     expect(palco.telas).toEqual([])
     expect(palco.pessoas.map((pessoa) => pessoa.chave)).toEqual(['pessoa:ana-a1b2'])
-    expect(palco.pessoas[0]?.publicacao).toBeUndefined()
+    expect(palco.pessoas[0]?.publicacao).toBe(camera)
+  })
+
+  it('sem câmera, ou com ela muda, a Pessoa não tem imagem — o quadro mostra o avatar', () => {
+    const eu = participanteFalso('ana-a1b2', 'Ana', [publicacaoFalsa(Track.Source.Camera, { muda: true })])
+    const bia = participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.Microphone)])
+    const palco = montarPalco(salaFalsa(eu, [bia]))
+
+    expect(palco.pessoas.map((pessoa) => pessoa.publicacao)).toEqual([undefined, undefined])
   })
 })
 
@@ -147,5 +156,13 @@ describe('palcoEmCena', () => {
     const palco = palcoEmCena(montarPalco(salaFalsa(participanteFalso('ana-a1b2c3', 'Ana'), [bia])))
     expect(palco.telas.map((peca) => peca.chave)).toEqual(['tela:bia-x1y2'])
     expect(palco.pessoas).toEqual([])
+  })
+
+  it('com uma Tela no ar, quem abriu a câmera continua quadro; quem só ouve sai', () => {
+    const bia = participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.ScreenShare)])
+    const caio = participanteFalso('caio-z9', 'Caio', [publicacaoFalsa(Track.Source.Camera)])
+    const palco = palcoEmCena(montarPalco(salaFalsa(participanteFalso('ana-a1b2c3', 'Ana'), [bia, caio])))
+    expect(palco.telas.map((peca) => peca.chave)).toEqual(['tela:bia-x1y2'])
+    expect(palco.pessoas.map((peca) => peca.chave)).toEqual(['pessoa:caio-z9'])
   })
 })

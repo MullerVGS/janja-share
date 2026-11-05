@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { LocalTrackPublication, Room } from 'livekit-client'
+import { Track, type LocalTrackPublication, type Room } from 'livekit-client'
 import { describe, expect, it, vi } from 'vitest'
 import type { Compartilhamento } from '../src/sala/useCompartilhamento'
 import { Controles } from '../src/telas/Sala/Controles'
@@ -14,13 +14,20 @@ function audioDaTelaFalso(mudo: boolean): LocalTrackPublication {
   } as unknown as LocalTrackPublication
 }
 
-/** O participante local reduzido ao que a barra toca: o estado do microfone e a troca. */
-function salaComDispositivos(parcial: { microfone?: boolean } = {}) {
+/** O participante local reduzido ao que a barra toca: o estado do microfone e da câmera, e as trocas. */
+function salaComDispositivos(parcial: { microfone?: boolean; camera?: boolean } = {}) {
+  const faixaDaCamera = { id: 'faixa-da-camera' }
   const local = {
     isMicrophoneEnabled: parcial.microfone ?? false,
     setMicrophoneEnabled: vi.fn(async () => {}),
+    isCameraEnabled: parcial.camera ?? false,
+    setCameraEnabled: vi.fn(async (_ligar: boolean, ..._opcoes: unknown[]) => {}),
+    getTrackPublication: vi.fn((fonte: Track.Source) =>
+      fonte === Track.Source.Camera && parcial.camera ? { track: faixaDaCamera } : undefined,
+    ),
+    unpublishTrack: vi.fn(async () => {}),
   }
-  return { local, sala: { localParticipant: local } as unknown as Room }
+  return { local, faixaDaCamera, sala: { localParticipant: local } as unknown as Room }
 }
 
 type Props = Parameters<typeof Controles>[0]
@@ -41,10 +48,10 @@ function montarBarra(parcial: Partial<Props> = {}) {
 const rotulos = () => screen.getAllByRole('button').map((botao) => botao.getAttribute('aria-label'))
 
 describe('a barra flutuante', () => {
-  it('sem transmitir: microfone, tela e a saída — nada de câmera, trocar ou áudio da tela', () => {
+  it('sem transmitir: microfone, tela, câmera e a saída — nada de trocar ou áudio da tela', () => {
     montarBarra()
 
-    expect(rotulos()).toEqual(['Abrir microfone', 'Compartilhar tela', 'Sair da sala'])
+    expect(rotulos()).toEqual(['Abrir microfone', 'Compartilhar tela', 'Abrir câmera', 'Sair da sala'])
   })
 
   it('com um quadro em foco, a barra ganha a volta à grade antes da saída', async () => {
@@ -52,7 +59,7 @@ describe('a barra flutuante', () => {
     const aoVoltarAGrade = vi.fn()
     montarBarra({ aoVoltarAGrade })
 
-    expect(rotulos()).toEqual(['Abrir microfone', 'Compartilhar tela', 'Voltar à grade', 'Sair da sala'])
+    expect(rotulos()).toEqual(['Abrir microfone', 'Compartilhar tela', 'Abrir câmera', 'Voltar à grade', 'Sair da sala'])
     await usuario.click(screen.getByRole('button', { name: 'Voltar à grade' }))
     expect(aoVoltarAGrade).toHaveBeenCalledOnce()
   })
@@ -70,6 +77,7 @@ describe('a barra flutuante', () => {
       'Abrir microfone',
       'Sua tela está no ar — opções',
       'Ninguém assistindo ainda',
+      'Abrir câmera',
       'Sair da sala',
     ])
     const botao = screen.getByRole('button', { name: 'Sua tela está no ar — opções' })
@@ -225,8 +233,59 @@ describe('a barra flutuante', () => {
 
     expect(screen.getByRole('button', { name: 'Abrir microfone' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Compartilhar tela' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Abrir câmera' })).toBeDisabled()
     // A saída não depende da sala: funciona desconectado.
     expect(screen.getByRole('button', { name: 'Sair da sala' })).toBeEnabled()
+  })
+
+  describe('a câmera', () => {
+    it('entrar na sala não pede a câmera: o navegador só é consultado no clique', async () => {
+      const usuario = userEvent.setup()
+      const { local, sala } = salaComDispositivos()
+      montarBarra({ sala })
+
+      const botao = screen.getByRole('button', { name: 'Abrir câmera' })
+      expect(botao).toHaveAttribute('aria-pressed', 'false')
+      // Fechada é o estado normal, não um alerta como o microfone mudo.
+      expect(botao).not.toHaveAttribute('data-tom')
+      expect(local.setCameraEnabled).not.toHaveBeenCalled()
+
+      await usuario.click(botao)
+      expect(local.setCameraEnabled).toHaveBeenCalledOnce()
+      expect(local.setCameraEnabled.mock.calls[0]?.[0]).toBe(true)
+    })
+
+    it('aberta, o botão acende como a Tela no ar, e fechar despublica e para a captura', async () => {
+      const usuario = userEvent.setup()
+      const { local, faixaDaCamera, sala } = salaComDispositivos({ camera: true })
+      montarBarra({ sala })
+
+      const botao = screen.getByRole('button', { name: 'Fechar câmera' })
+      expect(botao).toHaveAttribute('aria-pressed', 'true')
+      expect(botao).toHaveAttribute('data-tom', 'aceso')
+
+      await usuario.click(botao)
+      // `stopLocalTrackOnUnpublish` é falso na Sala: sem o `true`, a luz da câmera ficaria acesa.
+      expect(local.unpublishTrack).toHaveBeenCalledWith(faixaDaCamera, true)
+      expect(local.setCameraEnabled).not.toHaveBeenCalled()
+    })
+
+    it('a permissão negada vira frase; a troca abortada, silêncio', async () => {
+      const usuario = userEvent.setup()
+      const { local, sala } = salaComDispositivos()
+      const aoFalhar = vi.fn()
+      montarBarra({ sala, aoFalhar })
+
+      local.setCameraEnabled.mockRejectedValueOnce(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))
+      await usuario.click(screen.getByRole('button', { name: 'Abrir câmera' }))
+      expect(aoFalhar).toHaveBeenLastCalledWith(
+        'O navegador bloqueou o acesso à câmera. Libere a permissão na barra de endereço e tente de novo.',
+      )
+
+      local.setCameraEnabled.mockRejectedValueOnce(Object.assign(new Error('abortou'), { name: 'AbortError' }))
+      await usuario.click(screen.getByRole('button', { name: 'Abrir câmera' }))
+      expect(aoFalhar).toHaveBeenLastCalledWith(null)
+    })
   })
 
   describe('quem está assistindo', () => {

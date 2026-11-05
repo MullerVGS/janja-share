@@ -210,7 +210,9 @@ export function Sala() {
   // A Tela que ninguém está vendo não vem: a pilha escondida e a aba atrás pausam a assinatura.
   const { abaVisivel, janelinha } = useAbaEJanelinha()
   useTelasAVista(sala, versao, {
-    foco: emFoco?.identidade ?? null,
+    // Com a câmera de alguém em foco, as Telas estão todas na pilha: a chave da Pessoa não casa
+    // com identidade nenhuma, e a Tela dela não passa por Tela em foco.
+    foco: emFoco ? (emFoco.ehTela ? emFoco.identidade : emFoco.chave) : null,
     pilhaVisivel: interfaceVisivel,
     abaVisivel,
     janelinha,

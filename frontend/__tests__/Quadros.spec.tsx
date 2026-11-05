@@ -1,9 +1,27 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ConnectionQuality, ConnectionState } from 'livekit-client'
+import {
+  ConnectionQuality,
+  ConnectionState,
+  RemoteTrackPublication,
+  Track,
+  VideoQuality,
+  type TrackPublication,
+} from 'livekit-client'
 import { describe, expect, it, vi } from 'vitest'
 import { Grade, Pilha } from '../src/telas/Sala/Quadros'
 import { peca, volumesFalsos } from './apoio/pecas'
+import { publicacaoFalsa } from './apoio/salaFalsa'
+
+/** A câmera de outra pessoa como o SDK a entrega: uma `RemoteTrackPublication`, que aceita pedido de camada. */
+function cameraRemota() {
+  const camera = Object.create(RemoteTrackPublication.prototype) as RemoteTrackPublication
+  const setVideoQuality = vi.fn()
+  // Os campos são getters no protótipo: o dublê os sombreia como propriedades próprias.
+  for (const [campo, valor] of Object.entries({ ...publicacaoFalsa(Track.Source.Camera), setVideoQuality }))
+    Object.defineProperty(camera, campo, { value: valor })
+  return { camera, setVideoQuality }
+}
 
 function grade(pecas = [peca('Bia', { ehTela: true }), peca('Bia'), peca('Caio', { microfoneLigado: false })]) {
   const aoEscolher = vi.fn()
@@ -51,6 +69,41 @@ describe('a grade da chamada', () => {
   it('a Tela que não chega diz isso por cima, curto', () => {
     grade([peca('Bia', { ehTela: true, pausada: true })])
     expect(screen.getByText('Pausada')).toBeInTheDocument()
+  })
+})
+
+describe('a câmera no quadro da Pessoa', () => {
+  it('com a câmera aberta, o quadro mostra o vídeo no lugar do avatar', () => {
+    const camera = publicacaoFalsa(Track.Source.Camera) as unknown as TrackPublication
+    grade([peca('Bia', { publicacao: camera }), peca('Caio')])
+
+    const bia = screen.getByRole('button', { name: 'Pôr Bia no palco' })
+    expect(bia.querySelector('video')).not.toBeNull()
+    expect(bia.parentElement).toHaveAttribute('data-camera')
+    const caio = screen.getByRole('button', { name: 'Pôr Caio no palco' })
+    expect(caio.querySelector('video')).toBeNull()
+  })
+
+  it('a própria câmera vem espelhada; a dos outros, não', () => {
+    const camera = () => publicacaoFalsa(Track.Source.Camera) as unknown as TrackPublication
+    grade([peca('Ana', { publicacao: camera(), proprio: true }), peca('Bia', { publicacao: camera() })])
+
+    const video = (nome: string) => screen.getByRole('button', { name: nome }).querySelector('video')
+    expect(video('Pôr você no palco')).toHaveStyle({ transform: 'scaleX(-1)' })
+    expect(video('Pôr Bia no palco')?.style.transform).toBe('')
+  })
+
+  it('na pilha a câmera alheia pede a camada pequena; na grade, a cheia', () => {
+    const { camera, setVideoQuality } = cameraRemota()
+    const pessoa = peca('Bia', { publicacao: camera })
+    const props = { aoEscolher: vi.fn(), volumes: volumesFalsos(), minhaConexao: ConnectionState.Connected }
+
+    const { unmount } = render(<Pilha pecas={[pessoa]} {...props} visivel />)
+    expect(setVideoQuality).toHaveBeenLastCalledWith(VideoQuality.LOW)
+    unmount()
+
+    render(<Grade pecas={[pessoa]} {...props} />)
+    expect(setVideoQuality).toHaveBeenLastCalledWith(VideoQuality.HIGH)
   })
 })
 

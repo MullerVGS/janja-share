@@ -23,7 +23,10 @@ export interface Peca {
   nome: string
   ehTela: boolean
   proprio: boolean
-  /** A imagem. Só a tela a carrega — pessoa nunca tem imagem, e por isso nunca vira quadro. */
+  /**
+   * A imagem: a Tela, no quadro de tela; a câmera aberta, no quadro de pessoa. Pessoa sem câmera
+   * não tem imagem e mostra o avatar.
+   */
   publicacao?: TrackPublication
   microfoneLigado: boolean
   falando: boolean
@@ -106,6 +109,7 @@ export function montarPalco(
   for (const participante of participantes) {
     const proprio = participante.identity === sala.localParticipant.identity
     const microfone = participante.getTrackPublication(Track.Source.Microphone)
+    const camera = participante.getTrackPublication(Track.Source.Camera)
     const tela = participante.getTrackPublication(Track.Source.ScreenShare)
     const somDaTela = participante.getTrackPublication(Track.Source.ScreenShareAudio)
 
@@ -115,6 +119,7 @@ export function montarPalco(
       nome: nomeDoParticipante(participante),
       ehTela: false,
       proprio,
+      publicacao: camera && !camera.isMuted ? camera : undefined,
       microfoneLigado: Boolean(microfone && !microfone.isMuted),
       falando: participante.isSpeaking,
       temAudio: Boolean(microfone),
@@ -148,14 +153,16 @@ export function montarPalco(
 }
 
 /**
- * O que vira quadro: com alguma Tela no ar o palco é só das Telas, e quem não compartilha fica
- * na coluna de salas (ADR 0021). Sem Tela, a chamada é a grade de quem está na Sala.
+ * O que vira quadro: com alguma Tela no ar o palco é das Telas e de quem abriu a câmera — quem
+ * só ouve fica na coluna de salas (ADRs 0021 e 0023). Sem Tela, a chamada é a grade de quem
+ * está na Sala.
  *
  * É este palco, e não o montado, que `decidirFoco` recebe: uma Pessoa fora de cena não pode
  * segurar o foco, senão a primeira Tela assumiria só no desenho e trocaria a cada Tela nova.
  */
 export function palcoEmCena(palco: Palco): Palco {
-  return palco.telas.length > 0 ? { ...palco, pessoas: [] } : palco
+  if (palco.telas.length === 0) return palco
+  return { ...palco, pessoas: palco.pessoas.filter((pessoa) => pessoa.publicacao) }
 }
 
 /**

@@ -1,9 +1,12 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { Room } from 'livekit-client'
 import type { Compartilhamento } from '../../sala/useCompartilhamento'
+import { useCamera } from '../../sala/useCamera'
 import { useMicrofone } from '../../sala/useMicrofone'
 import {
   IconeAssistindo,
+  IconeCamera,
+  IconeCameraFechada,
   IconeGrade,
   IconeMicrofone,
   IconeMicrofoneMudo,
@@ -27,7 +30,7 @@ interface Props {
   avisoDoMicrofone?: string | null
   /** Abre a gaveta na aba de qualidade. */
   aoAbrirQualidade(): void
-  /** Onde a falha do microfone vira faixa na tela; `null` limpa a faixa anterior. */
+  /** Onde a falha do microfone ou da câmera vira faixa na tela; `null` limpa a faixa anterior. */
   aoFalhar(mensagem: string | null): void
   aoSair(): void
 }
@@ -36,8 +39,8 @@ interface Props {
  * Os botões da barra são só ícone, de 48 px com canto de 12 px — o nome fica no `title` e no
  * nome acessível.
  *
- * `fechado` é o microfone mudo: tinta vermelha com o ícone vermelho. `aceso` é a sua tela no ar:
- * o botão claro, o único que acende. `perigo` é a saída: vermelho cheio, como o desligar de uma
+ * `fechado` é o microfone mudo: tinta vermelha com o ícone vermelho. `aceso` é a sua imagem no ar
+ * — a Tela ou a câmera: o botão claro. `perigo` é a saída: vermelho cheio, como o desligar de uma
  * chamada.
  */
 type Tom = 'normal' | 'fechado' | 'aceso' | 'perigo'
@@ -86,10 +89,11 @@ function Botao({
 }
 
 /**
- * A barra da chamada, centrada embaixo: microfone, tela, quem assiste e a saída — e, com um
- * quadro em foco, a volta à grade. O microfone começa fechado — ninguém entra
- * numa sala já transmitindo — e o estado está no próprio botão, não escondido num menu. Não há
- * câmera: o projeto é compartilhar tela, e o SFU nem aceita publicá-la.
+ * A barra da chamada, centrada embaixo: microfone, tela, quem assiste, câmera e a saída — e, com
+ * um quadro em foco, a volta à grade. Microfone e câmera começam fechados — ninguém entra numa
+ * sala já transmitindo — e o estado está no próprio botão, não escondido num menu. A câmera vem
+ * depois da Tela porque é coadjuvante (ADR 0023): fechada, ela não é um alerta como o microfone
+ * mudo, só o estado normal; e a permissão só é pedida no clique.
  *
  * No ar, o botão da tela vira "No ar" e abre o menu de quem está no ar (`MenuDaTela`): parar,
  * trocar, qualidade e som, tudo sem tirar a Tela do ar. Moram aqui, e não na pílula de um
@@ -107,6 +111,7 @@ export function Controles({
   aoSair,
 }: Props) {
   const microfone = useMicrofone(sala, aoFalhar)
+  const camera = useCamera(sala, aoFalhar)
   const [menuAberto, setMenuAberto] = useState(false)
   const botaoDaTela = useRef<HTMLButtonElement>(null)
   const [listaAberta, setListaAberta] = useState(false)
@@ -208,6 +213,16 @@ export function Controles({
         compartilhamento={compartilhamento}
         aoAbrirQualidade={aoAbrirQualidade}
       />
+
+      <Botao
+        rotulo={camera.ligada ? 'Fechar câmera' : 'Abrir câmera'}
+        tom={camera.ligada ? 'aceso' : 'normal'}
+        ligado={camera.ligada}
+        desabilitado={camera.ocupada}
+        aoClicar={() => void camera.alternar()}
+      >
+        {camera.ligada ? <IconeCamera tamanho={24} /> : <IconeCameraFechada tamanho={24} />}
+      </Botao>
 
       {aoVoltarAGrade && (
         <Botao rotulo="Voltar à grade" aoClicar={aoVoltarAGrade}>

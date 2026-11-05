@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import type { ConnectionState } from 'livekit-client'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { RemoteTrackPublication, VideoQuality, type ConnectionState, type TrackPublication } from 'livekit-client'
 import { arranjoDaGrade } from '../../sala/grade'
 import { comProblemaDeConexao, estadoDoQuadro, type Peca } from '../../sala/palco'
 import type { ControleDeVolumes } from '../../sala/useVolumes'
@@ -14,6 +14,8 @@ import estilos from './Quadros.module.css'
 export function SeloAoVivo() {
   return <span className={estilos.aoVivo}>Ao vivo</span>
 }
+
+const ESPELHO: CSSProperties = { transform: 'scaleX(-1)' }
 
 function quem(peca: Peca): string {
   if (peca.ehTela) return peca.proprio ? 'a sua tela' : `a tela de ${peca.nome}`
@@ -48,6 +50,17 @@ function fraseCurta(peca: Peca, minhaConexao: ConnectionState): string | null {
   }
 }
 
+/**
+ * A câmera de outra Pessoa chega na camada do tamanho do quadro: a de 180p na pilha, a cheia na
+ * grade e no foco. Sem `adaptiveStream` (ver `useSala`), quem pede a camada é o quadro.
+ */
+function useCamadaDaCamera(publicacao: TrackPublication | undefined, pequeno: boolean) {
+  useEffect(() => {
+    if (publicacao instanceof RemoteTrackPublication)
+      publicacao.setVideoQuality(pequeno ? VideoQuality.LOW : VideoQuality.HIGH)
+  }, [publicacao, pequeno])
+}
+
 interface PropsDoQuadro {
   peca: Peca
   aoEscolher(chave: string): void
@@ -59,11 +72,14 @@ interface PropsDoQuadro {
 }
 
 /**
- * Um quadro da grade ou da faixa: a Tela (a imagem, o selo "Ao vivo" e o nome) ou a Pessoa (o
- * avatar no meio de um fundo da cor dela, o anel verde quando fala, o microfone fechado e o
- * aviso de conexão ruim). O clique põe o quadro em foco; o volume fica fora do botão.
+ * Um quadro da grade ou da pilha: a Tela (a imagem, o selo "Ao vivo" e o nome) ou a Pessoa (a
+ * câmera, se aberta, ou o avatar no meio de um fundo da cor dela; o anel verde quando fala, o
+ * microfone fechado e o aviso de conexão ruim). O clique põe o quadro em foco; o volume fica
+ * fora do botão.
  */
 export function Quadro({ peca, aoEscolher, volumes, minhaConexao, estilo, pequeno = false }: PropsDoQuadro) {
+  const camera = peca.ehTela ? undefined : peca.publicacao
+  useCamadaDaCamera(camera, pequeno)
   const problema = comProblemaDeConexao(peca)
   const frase = peca.ehTela ? fraseCurta(peca, minhaConexao) : null
   const fundo = peca.ehTela ? undefined : ({ '--cor-da-pessoa': corDoNome(peca.nome) } as CSSProperties)
@@ -72,6 +88,7 @@ export function Quadro({ peca, aoEscolher, volumes, minhaConexao, estilo, pequen
     <div
       className={estilos.quadro}
       data-tipo={peca.ehTela ? 'tela' : 'pessoa'}
+      data-camera={camera ? '' : undefined}
       data-falando={(!peca.ehTela && peca.falando) || undefined}
       data-pequeno={pequeno || undefined}
       style={{ ...estilo, ...fundo }}
@@ -85,6 +102,9 @@ export function Quadro({ peca, aoEscolher, volumes, minhaConexao, estilo, pequen
       >
         {peca.ehTela ? (
           peca.publicacao && <Video publicacao={peca.publicacao} className={estilos.video} />
+        ) : camera ? (
+          // A própria câmera vem espelhada, como num espelho: é assim que a pessoa se reconhece.
+          <Video publicacao={camera} className={estilos.camera} estilo={peca.proprio ? ESPELHO : undefined} />
         ) : (
           <Avatar nome={peca.nome} tamanho={pequeno ? 40 : 80} />
         )}

@@ -38,6 +38,8 @@ import {
   StopCircle,
   UserPlus,
   Users,
+  VideoCamera,
+  VideoCameraSlash,
   Waveform,
   X,
   type Icon,
@@ -66,6 +68,8 @@ function envolver(Fonte: Icon, padrao = 20) {
 
 export const IconeMicrofone = envolver(Microphone)
 export const IconeMicrofoneMudo = envolver(MicrophoneSlash)
+export const IconeCamera = envolver(VideoCamera, 24)
+export const IconeCameraFechada = envolver(VideoCameraSlash, 24)
 export const IconeTela = envolver(MonitorArrowUp, 24)
 export const IconePararTela = envolver(StopCircle, 24)
 export const IconeTrocarTela = envolver(ArrowsLeftRight)
