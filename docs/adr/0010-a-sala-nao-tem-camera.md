@@ -14,3 +14,7 @@ A câmera sai. Só a Tela publica imagem: o Quadro é sempre uma Tela, e o Palco
 ## Consequências
 
 Somem o botão, a permissão de câmera e os ramos do Palco que só existiam para ela: espelho da própria imagem, quadro sem zoom, iniciais no lugar do vídeo, foco em Pessoa. `Peca` continua distinguindo Tela de Pessoa porque a barra lateral e o controle de som separam voz de som da tela. Voltar atrás é um ADR novo, não um toggle.
+
+## Revisão
+
+O ADR 0023 devolve a câmera como imagem da Pessoa, pedida só no clique e sem tirar o palco das Telas.

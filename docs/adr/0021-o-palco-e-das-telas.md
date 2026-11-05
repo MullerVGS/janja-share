@@ -19,3 +19,7 @@ O ADR 0016 trouxe a Pessoa de volta ao palco como quadro, do mesmo tamanho que a
 A Tela em foco ganha a altura que a faixa ocupava. A pilha cobre um canto da imagem enquanto o ponteiro mexe — o preço de não encolher a Tela; parado, a imagem fica inteira.
 
 Revisa o ADR 0016 na presença como quadro durante um Compartilhamento e na faixa do foco; o resto da casca segue.
+
+## Revisão
+
+O ADR 0023 devolve a câmera: com Tela no ar, quem abriu a câmera também é quadro, depois das Telas, na pilha.

@@ -28,7 +28,7 @@ O janja-share permite compartilhar tela em salas que a turma reabre pelo mesmo l
 
 **Palco** — a área principal de uma Sala, onde a chamada é mostrada: a grade, ou um Quadro em foco com a pilha.
 
-**Quadro** — o espaço do Palco ocupado por uma Tela ou por uma Pessoa (o avatar dela). A Pessoa só é Quadro enquanto não há Tela no ar. A Sala não tem câmera.
+**Quadro** — o espaço do Palco ocupado por uma Tela ou por uma Pessoa (a câmera dela, se aberta, ou o avatar). Com Tela no ar, a Pessoa só é Quadro se abriu a câmera. A câmera não é Compartilhamento: só abre quando a Pessoa pede, e é aí que o navegador pede a permissão.
 
 **Grade** e **foco** — os dois jeitos do Palco: na grade, todos os Quadros do mesmo tamanho; em foco, um Quadro com o Palco inteiro e os outros na **pilha**, pequenos, no canto de cima, que some com o ponteiro parado. Voltar à grade é uma escolha que fica até o próximo clique num Quadro ou até a própria Tela entrar no ar.
 

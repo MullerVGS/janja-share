@@ -18,3 +18,5 @@ O frontend assume mais código e testes de mídia, mas controla integralmente o 
 ## Revisão
 
 O ADR 0010 tira a câmera das capacidades auxiliares: ficam voz e chat.
+
+O ADR 0023 devolve a câmera, pedida só no clique, como imagem da Pessoa.
