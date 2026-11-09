@@ -4,7 +4,7 @@ Instruções para agentes que desenvolvem o janja-share.
 
 ## Começo obrigatório
 
-1. Leia `CONTEXT.md`.
+1. Leia `GLOSSARY.md`.
 2. Liste sempre `docs/adr/` com `rg --files docs/adr`.
 3. Abra somente os ADRs pertinentes à alteração atual.
 
@@ -27,7 +27,7 @@ Use Node.js 22 ou superior. O e2e não depende de serviço externo: `npm run tes
 
 ## Regras de trabalho
 
-- Preserve o vocabulário de `CONTEXT.md`.
+- Preserve o vocabulário de `GLOSSARY.md`.
 - Decisões arquiteturais novas ou alteradas viram ADR; não duplique arquitetura no README.
 - Mudança de comportamento atualiza testes. Bug ganha reprodução quando viável.
 - Documentação, configuração e mudanças mecânicas não exigem testes novos; valide o que afetarem.
