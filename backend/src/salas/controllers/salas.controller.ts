@@ -55,7 +55,7 @@ export class SalasController {
     return this.entrar.execute({
       slug: slugDaSala(slugBruto),
       seuNome: dto.seuNome,
-      assinatura: dto.assinatura,
+      nomeDaSala: dto.nomeDaSala,
       ip: ipDoPedido(req),
     })
   }

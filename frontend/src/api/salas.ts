@@ -12,14 +12,12 @@ export interface Credenciais {
   identidade: string
   nome: string
   /**
-   * Os três abaixo chegam desde a Sala fixa (ADR 0013). Opcionais porque uma sessão guardada
+   * Os dois abaixo chegam desde a Sala fixa (ADR 0013). Opcionais porque uma sessão guardada
    * antes dela não os tem — e ausência é a Sala pública e efêmera de antes.
    */
   privada?: boolean
-  /** Fixa adormece quando todos saem e volta pelo link; a efêmera some. */
+  /** Fixa adormece quando todos saem; a efêmera some. As duas voltam pelo link (ADR 0024). */
   fixa?: boolean
-  /** O `?k=` do link da Sala fixa, renovado a cada entrada. `null` na efêmera. */
-  assinatura?: string | null
 }
 
 /** Resposta de `PATCH /api/salas/:slug`: o que a Sala passou a ser. */
@@ -28,7 +26,6 @@ export interface SalaAjustada {
   nomeDaSala: string
   privada: boolean
   fixa: boolean
-  assinatura: string | null
 }
 
 /** Quem está numa Sala da lista: o nome, a Tela no ar e o microfone aberto. */
@@ -76,12 +73,15 @@ export function criarSala({
   return enviarJson<Credenciais>('/api/salas', 'POST', { nome, privada, fixa, seuNome })
 }
 
-/** A `assinatura` é o `?k=` do link: só pesa quando a Sala não está mais no SFU. */
+/**
+ * Entrar pelo slug. Se a Sala não estiver no ar, o servidor a traz de volta (ADR 0024), e
+ * `nomeDaSala` — o nome que este navegador lembra — é o nome com que ela volta.
+ */
 export function entrarNaSala(
   slug: string,
-  { seuNome, assinatura }: { seuNome: string; assinatura?: string },
+  { seuNome, nomeDaSala }: { seuNome: string; nomeDaSala?: string },
 ): Promise<Credenciais> {
-  return enviarJson<Credenciais>(`/api/salas/${encodeURIComponent(slug)}/entrar`, 'POST', { seuNome, assinatura })
+  return enviarJson<Credenciais>(`/api/salas/${encodeURIComponent(slug)}/entrar`, 'POST', { seuNome, nomeDaSala })
 }
 
 /** Nome e visibilidade, por quem está na Sala: o token do LiveKit é a prova de presença. */

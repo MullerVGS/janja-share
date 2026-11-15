@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   enderecoDaSala,
   fraseDaGuarda,
-  lerCargaDaAssinatura,
   palpiteDoSlug,
 } from '../src/salas/link'
 import {
@@ -13,34 +12,18 @@ import {
   lerSuasSalas,
   salaLembrada,
 } from '../src/salas/suasSalas'
-import { assinaturaFalsa } from './apoio/assinaturaFalsa'
 
 afterEach(() => localStorage.clear())
 
 describe('link da sala', () => {
-  it('a Sala fixa leva a assinatura no `?k=`; a efêmera, não', () => {
-    expect(enderecoDaSala('eclipse', 'abc.def')).toBe('/sala/eclipse?k=abc.def')
-    expect(enderecoDaSala('eclipse', null)).toBe('/sala/eclipse')
+  it('o link é só o slug (ADR 0024)', () => {
+    expect(enderecoDaSala('eclipse')).toBe('/sala/eclipse')
+    expect(enderecoDaSala('cafe-da-noite-7f3a91')).toBe('/sala/cafe-da-noite-7f3a91')
   })
 
   it('a frase do prazo é uma só para cada tipo', () => {
-    expect(fraseDaGuarda(true)).toBe('Fica guardada por 7 dias depois que todos saírem.')
+    expect(fraseDaGuarda(true)).toBe('Volta pelo mesmo link depois que todos saírem.')
     expect(fraseDaGuarda(false)).toBe('Some quando todos saírem.')
-  })
-
-  it('lê nome, visibilidade e validade da carga — com acento e emoji no nome', () => {
-    const ate = Date.UTC(2026, 9, 29, 12)
-    expect(lerCargaDaAssinatura(assinaturaFalsa('Sessão ☕', true, ate))).toEqual({
-      nome: 'Sessão ☕',
-      privada: true,
-      ate,
-    })
-  })
-
-  it('carga que não é a do formato vira null, sem lançar', () => {
-    for (const ruim of [undefined, null, '', 'lixo', '.mac', 'bm9wZQ.mac', `${btoa('[1,2]')}.mac`]) {
-      expect(lerCargaDaAssinatura(ruim)).toBeNull()
-    }
   })
 
   it('o palpite do slug tira o sufixo da privada e devolve espaços', () => {
@@ -50,16 +33,16 @@ describe('link da sala', () => {
 })
 
 describe('suas salas', () => {
-  const eclipse = { slug: 'eclipse', nome: 'Eclipse', privada: false, assinatura: 'a.b' }
+  const eclipse = { slug: 'eclipse', nome: 'Eclipse', privada: false }
 
   it('lembrar põe no topo, e lembrar de novo não duplica', () => {
     lembrarSala(eclipse, undefined, 1000)
     lembrarSala({ ...eclipse, slug: 'lua', nome: 'Lua' }, undefined, 2000)
-    lembrarSala({ ...eclipse, assinatura: 'c.d' }, undefined, 3000)
+    lembrarSala({ ...eclipse, nome: 'Eclipse!' }, undefined, 3000)
 
-    expect(lerSuasSalas(3000).map((sala) => [sala.slug, sala.assinatura])).toEqual([
-      ['eclipse', 'c.d'],
-      ['lua', 'a.b'],
+    expect(lerSuasSalas(3000).map((sala) => [sala.slug, sala.nome])).toEqual([
+      ['eclipse', 'Eclipse!'],
+      ['lua', 'Lua'],
     ])
   })
 
@@ -94,6 +77,13 @@ describe('suas salas', () => {
       JSON.stringify({ versao: 1, salas: [{ ...eclipse, em: Date.now() }, { slug: 3 }] }),
     )
     expect(lerSuasSalas().map((sala) => sala.slug)).toEqual(['eclipse'])
+
+    // Item de antes do ADR 0024, com a assinatura do link: continua valendo, sem ela.
+    localStorage.setItem(
+      CHAVE_DAS_SUAS_SALAS,
+      JSON.stringify({ versao: 1, salas: [{ ...eclipse, assinatura: 'a.b', em: Date.now() }] }),
+    )
+    expect(lerSuasSalas()).toEqual([{ ...eclipse, em: expect.any(Number) }])
 
     localStorage.setItem(CHAVE_DAS_SUAS_SALAS, JSON.stringify({ versao: 9, salas: [] }))
     expect(lerSuasSalas()).toEqual([])

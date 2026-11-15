@@ -68,3 +68,29 @@ export function validarNomeDaSala(bruto: unknown): string {
   if (slugDaSala(nome).length === 0) throw new NomeDaSalaInvalido()
   return nome
 }
+
+/**
+ * O que uma Sala que não está no SFU volta a ser, só pelo slug do link (ADR 0024). `null`
+ * quando o caminho não é um slug que alguma Sala pudesse ter — não vira Sala nenhuma.
+ *
+ * `nomeSugerido` é o nome que o navegador lembra (Suas salas). Ele só vale se gerar exatamente
+ * este slug: como pública, ou como privada com o sufixo que o slug já traz. Assim o nome com
+ * acento e maiúscula volta igual, e quem sugere não consegue pôr outro nome na Sala de ninguém.
+ * Sem ele, o palpite é o slug sem o sufixo, com espaços no lugar dos hífens — e um slug que
+ * termina em seis hex é lido como privada.
+ */
+export function salaPeloSlug(slug: string, nomeSugerido?: unknown): { nome: string; privada: boolean } | null {
+  if (slug === '' || slugDaSala(slug) !== slug) return null
+  const sufixo = sufixoDoSlugPrivado(slug)
+
+  if (typeof nomeSugerido === 'string') {
+    const nome = nomeSugerido.trim()
+    const valido = nome.length >= 1 && nome.length <= TAMANHO_MAXIMO_NOME
+    if (valido && slugDaSala(nome) === slug) return { nome, privada: false }
+    if (valido && sufixo && slugDaSalaPrivada(nome, sufixo) === slug) return { nome, privada: true }
+  }
+
+  const base = (sufixo ? slug.slice(0, -(sufixo.length + 1)) : slug).replace(/-+/g, ' ').trim()
+  const nome = base === '' ? slug : base.charAt(0).toUpperCase() + base.slice(1)
+  return { nome, privada: sufixo !== null }
+}

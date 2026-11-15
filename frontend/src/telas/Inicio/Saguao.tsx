@@ -34,8 +34,8 @@ export function Saguao({ noAr, aoCriar }: Props) {
           </span>
           <h2 className={estilos.ola}>Boas-vindas ao janja-share</h2>
           <p className={estilos.descricao}>
-            Abra uma sala, chame quem quiser e compartilhe a tela em poucos segundos. Quando todo mundo sair, ela
-            fica guardada por 7 dias, e a turma volta pelo mesmo link. As salas no ar estão na coluna ao lado.
+            Abra uma sala, chame quem quiser e compartilhe a tela em poucos segundos. Quando todo mundo sair, a turma
+            volta pelo mesmo link, quando quiser. As salas no ar estão na coluna ao lado.
           </p>
           <Botao aparencia="primario" onClick={aoCriar}>
             <IconeMais tamanho={16} />

@@ -63,7 +63,7 @@ export function SuasSalas({ noAr }: Props) {
               <span className={estilos.nome}>{sala.nome}</span>
               <span className={estilos.estado}>{estadoDa(sala, noAr)}</span>
             </span>
-            <Botao aparencia="secundario" onClick={() => navegar(enderecoDaSala(sala.slug, sala.assinatura))}>
+            <Botao aparencia="secundario" onClick={() => navegar(enderecoDaSala(sala.slug))}>
               Entrar
             </Botao>
             <button

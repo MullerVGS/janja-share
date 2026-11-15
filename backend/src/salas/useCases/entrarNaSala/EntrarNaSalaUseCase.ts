@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common'
-import { AssinaturaInvalida, Espere, SalaCheia, SalaExpirada, SalaNaoExiste } from '../../../shared/erros'
+import { Espere, SalaCheia, SalaNaoExiste } from '../../../shared/erros'
 import { Freio } from '../../../shared/freio'
 import { LivekitRoomProvider, SalaNoSfu } from '../../../shared/livekit/livekit-room.provider'
 import { LivekitTokenProvider } from '../../../shared/livekit/livekit-token.provider'
-import { lerAssinatura } from '../../assinatura'
+import { salaPeloSlug, sufixoDoSlugPrivado } from '../../../shared/slug'
 import { Credenciais, emitirCredenciais } from '../../credenciais'
 import { validarNome } from '../../nome'
 import { conferirTeto } from '../../teto'
@@ -15,8 +15,8 @@ const JANELA_MINUTO_MS = 60_000
 export interface EntrarNaSalaComando {
   slug: string
   seuNome: unknown
-  /** O `?k=` do link, quando a Sala é fixa. Só é lido se a Sala não existir mais. */
-  assinatura?: unknown
+  /** O nome que o navegador lembra da Sala. Só é lido se ela não estiver no SFU. */
+  nomeDaSala?: unknown
   ip: string
 }
 
@@ -24,7 +24,7 @@ export interface EntrarNaSalaComando {
 export class EntrarNaSalaUseCase {
   /**
    * Recriações em voo, por slug. O grupo costuma chegar junto — dois links abertos no mesmo
-   * segundo depois de o SFU reiniciar fariam duas encarnações do mesmo slug. Em memória do
+   * segundo de uma Sala que expirou fariam duas encarnações do mesmo slug. Em memória do
    * processo, como o freio: um processo só (ver shared/freio.ts).
    */
   private readonly recriando = new Map<string, Promise<SalaNoSfu>>()
@@ -35,7 +35,7 @@ export class EntrarNaSalaUseCase {
     private readonly freio: Freio,
   ) {}
 
-  async execute({ slug, seuNome: seuNomeBruto, assinatura, ip }: EntrarNaSalaComando): Promise<Credenciais> {
+  async execute({ slug, seuNome: seuNomeBruto, nomeDaSala, ip }: EntrarNaSalaComando): Promise<Credenciais> {
     if (!this.freio.permite(`entrar:${ip}`, LIMITE_POR_MINUTO, JANELA_MINUTO_MS)) {
       throw new Espere()
     }
@@ -43,7 +43,7 @@ export class EntrarNaSalaUseCase {
     const seuNome = validarNome(seuNomeBruto)
 
     const lista = await this.room.listarSalas()
-    const sala = lista.find((s) => s.slug === slug) ?? (await this.trazerDeVolta(slug, assinatura, ip))
+    const sala = lista.find((s) => s.slug === slug) ?? (await this.trazerDeVolta(slug, nomeDaSala, ip))
 
     if (sala.cheia) throw new SalaCheia()
 
@@ -57,24 +57,19 @@ export class EntrarNaSalaUseCase {
   }
 
   /**
-   * A Sala não está no SFU com este slug. Só a assinatura de uma Sala fixa a acha de novo: na
-   * Sala viva que mudou de nome, ou, dentro do prazo, trazendo-a de volta —
-   * como encarnação nova, com nonce novo: um token da encarnação antiga continua sem entrar
-   * (ADR 0002). Sem assinatura, o 404 é o de sempre; com uma que não confere ou venceu, o
-   * código diz por quê.
+   * A Sala não está no SFU com este slug, e o link basta para trazê-la de volta (ADR 0024): como
+   * Sala fixa, numa encarnação nova, com nonce novo — um token da encarnação antiga continua sem
+   * entrar (ADR 0002). Nome e visibilidade saem do próprio slug (`salaPeloSlug`).
    */
-  private async trazerDeVolta(slug: string, assinatura: unknown, ip: string): Promise<SalaNoSfu> {
-    if (typeof assinatura !== 'string' || assinatura === '') throw new SalaNaoExiste()
-    const leitura = lerAssinatura(slug, assinatura)
-    if (leitura.tipo === 'invalida') throw new AssinaturaInvalida()
+  private async trazerDeVolta(slug: string, nomeSugerido: unknown, ip: string): Promise<SalaNoSfu> {
+    const sala = salaPeloSlug(slug, nomeSugerido)
+    if (!sala) throw new SalaNaoExiste()
 
     // O link é de antes de alguém mudar o nome da Sala: ela está viva com outro slug. Seguir
-    // para lá — e não recriar a antiga — é o que mantém o grupo junto. Vale também com o prazo
-    // vencido: a assinatura conferiu, a pessoa recebeu o link, e a Sala nunca deixou de existir.
+    // para lá — e não recriar a antiga — é o que mantém o grupo junto. Só o nome público antigo
+    // de uma Sala que virou privada não segue: quem sabia esse nome não tinha a chave dela.
     const renomeada = (await this.room.listarSalasSemCache()).find((s) => s.anteriores?.includes(slug))
-    if (renomeada) return renomeada
-
-    if (leitura.tipo === 'vencida') throw new SalaExpirada()
+    if (renomeada && (renomeada.privada !== true || sufixoDoSlugPrivado(slug) !== null)) return renomeada
 
     const emVoo = this.recriando.get(slug)
     if (emVoo) return emVoo
@@ -83,7 +78,7 @@ export class EntrarNaSalaUseCase {
       throw new Espere()
     }
 
-    const recriacao = this.recriar(slug, leitura.nome, leitura.privada)
+    const recriacao = this.recriar(slug, sala.nome, sala.privada)
     this.recriando.set(slug, recriacao)
     try {
       return await recriacao

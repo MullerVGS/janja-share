@@ -1,6 +1,5 @@
 import { env } from '../shared/env'
 import { LivekitTokenProvider } from '../shared/livekit/livekit-token.provider'
-import { assinarLink } from './assinatura'
 import { gerarIdentidade } from './identidade'
 
 /** Devolvido por criar sala e por entrar — o front lê `slug` para conectar, `nomeDaSala` para mostrar. */
@@ -14,11 +13,6 @@ export interface Credenciais {
   privada: boolean
   /** Sala fixa adormece quando todos saem; a efêmera some em 120 s. */
   fixa: boolean
-  /**
-   * A assinatura do link (`?k=`), emitida a cada entrada para o prazo andar com o encontro.
-   * `null` na Sala efêmera — o link dela não traz nada de volta.
-   */
-  assinatura: string | null
 }
 
 export interface SalaParaEntrar {
@@ -29,7 +23,7 @@ export interface SalaParaEntrar {
   fixa: boolean
 }
 
-/** Uma Pessoa nova na encarnação: identidade sorteada, token no nome com nonce e o link do momento. */
+/** Uma Pessoa nova na encarnação: identidade sorteada e token no nome com nonce. */
 export async function emitirCredenciais(tokens: LivekitTokenProvider, sala: SalaParaEntrar, seuNome: string): Promise<Credenciais> {
   const identidade = gerarIdentidade(seuNome)
   // nomeNoSfu carrega o nonce — é ele, não o slug, que vai no grant do token.
@@ -44,6 +38,5 @@ export async function emitirCredenciais(tokens: LivekitTokenProvider, sala: Sala
     nome: seuNome,
     privada: sala.privada,
     fixa: sala.fixa,
-    assinatura: sala.fixa ? assinarLink({ slug: sala.slug, nome: sala.nome, privada: sala.privada }) : null,
   }
 }

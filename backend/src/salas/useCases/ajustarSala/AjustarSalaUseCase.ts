@@ -5,7 +5,6 @@ import { Espere, ForaDaSala, SalaExiste, SalaNaoExiste } from '../../../shared/e
 import { Freio } from '../../../shared/freio'
 import { LivekitRoomProvider, SalaNoSfu } from '../../../shared/livekit/livekit-room.provider'
 import { slugDaSala, slugDaSalaPrivada, sufixoDoSlugPrivado, validarNomeDaSala } from '../../../shared/slug'
-import { assinarLink } from '../../assinatura'
 
 const LIMITE_POR_MINUTO = 10
 const JANELA_MINUTO_MS = 60_000
@@ -27,7 +26,6 @@ export interface SalaAjustada {
   nomeDaSala: string
   privada: boolean
   fixa: boolean
-  assinatura: string | null
 }
 
 /**
@@ -37,9 +35,9 @@ export interface SalaAjustada {
  *
  * O slug segue o nome e a visibilidade: pública usa o slug do nome; privada que continua
  * privada guarda o sufixo sorteado, para o segredo do link não mudar junto com o nome; pública
- * que vira privada ganha sufixo novo. Quando o slug muda, o slug antigo vai para `anteriores`:
- * só um link assinado dele ainda chega aqui (ver `EntrarNaSalaUseCase`); sem assinatura, ele
- * deixa de achar a Sala — o que impede que o nome público antigo leve a uma Sala agora privada.
+ * que vira privada ganha sufixo novo. Quando o slug muda, o slug antigo vai para `anteriores`,
+ * e o link antigo ainda chega aqui — menos o nome público antigo de uma Sala agora privada (ver
+ * `EntrarNaSalaUseCase`, ADR 0024).
  */
 @Injectable()
 export class AjustarSalaUseCase {
@@ -68,7 +66,6 @@ export class AjustarSalaUseCase {
       throw new SalaExiste()
     }
 
-    const assinatura = fixa ? assinarLink({ slug: novoSlug, nome, privada }) : null
     const anteriores = (novoSlug === sala.slug ? (sala.anteriores ?? []) : [sala.slug, ...(sala.anteriores ?? [])])
       .filter((antigo) => antigo !== novoSlug)
       .slice(0, SLUGS_LEMBRADOS)
@@ -77,10 +74,9 @@ export class AjustarSalaUseCase {
       nome,
       privada,
       fixa,
-      assinatura,
       ...(anteriores.length > 0 ? { anteriores } : {}),
     })
-    return { slug: novoSlug, nomeDaSala: nome, privada, fixa, assinatura }
+    return { slug: novoSlug, nomeDaSala: nome, privada, fixa }
   }
 
   private async conferirPresenca(sala: SalaNoSfu, token: string | null): Promise<void> {

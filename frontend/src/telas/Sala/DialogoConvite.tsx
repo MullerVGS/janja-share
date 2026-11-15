@@ -11,7 +11,7 @@ interface Props {
   aberto: boolean
   nomeDaSala: string
   fixa: boolean
-  /** O link inteiro da Sala, com a assinatura. */
+  /** O link inteiro da Sala. */
   link: string
   /**
    * O link não aparece: a Sala é privada e a sua Tela está no ar — o campo poderia sair na Tela.

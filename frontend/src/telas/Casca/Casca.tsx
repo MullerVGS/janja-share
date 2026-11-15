@@ -64,12 +64,12 @@ export function Casca({
   const [criando, setCriando] = useState(false)
   const [meuNome, setMeuNome] = useState(() => lerPreferencias().nome)
 
-  function escolher(slug: string, assinatura?: string | null) {
+  function escolher(slug: string) {
     if (salaAtual?.slug === slug && aoMostrarSalaAtual) {
       aoMostrarSalaAtual()
       return
     }
-    navegar(enderecoDaSala(slug, assinatura))
+    navegar(enderecoDaSala(slug))
   }
 
   function abrirCriar() {
@@ -109,7 +109,7 @@ export function Casca({
           salaAtual={salaAtual}
           noSaguao={noSaguao}
           aoIrAoSaguao={aoIrAoSaguao}
-          aoEscolher={(sala) => escolher(sala.slug, sala.assinatura)}
+          aoEscolher={(sala) => escolher(sala.slug)}
           aoCriar={abrirCriar}
         />
         <div className={estilos.coluna}>
@@ -141,7 +141,7 @@ export function Casca({
         aoCriar={(credenciais: Credenciais) => {
           setCriando(false)
           guardar(credenciais)
-          navegar(enderecoDaSala(credenciais.slug, credenciais.assinatura))
+          navegar(enderecoDaSala(credenciais.slug))
         }}
       />
     </div>

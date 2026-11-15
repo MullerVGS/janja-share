@@ -9,20 +9,15 @@ export function estaAdormecida(sala: Pick<SalaNoSfu, 'fixa' | 'pessoas'>): boole
   return sala.fixa === true && sala.pessoas.length === 0
 }
 
-/** O que a encarnação guarda no metadata do SFU. A assinatura só existe depois de um ajuste. */
+/** O que a encarnação guarda no metadata do SFU. */
 export interface MetadataDaSala {
   slug: string
   nome: string
   privada: boolean
   fixa: boolean
   /**
-   * O link assinado do momento do último ajuste de nome ou visibilidade — é por ele que quem
-   * está dentro recebe o link novo. Quem entra depois ganha o seu nas credenciais.
-   */
-  assinatura?: string | null
-  /**
-   * Slugs que esta encarnação já teve, do mais recente ao mais antigo. É por eles que um link
-   * assinado de antes da troca de nome chega à Sala renomeada, em vez de recriar a antiga.
+   * Slugs que esta encarnação já teve, do mais recente ao mais antigo. É por eles que um link de
+   * antes da troca de nome chega à Sala renomeada, em vez de recriar a antiga.
    */
   anteriores?: string[]
 }

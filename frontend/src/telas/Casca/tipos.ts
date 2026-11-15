@@ -8,7 +8,6 @@ export interface SalaAtual {
   nome: string
   privada: boolean
   fixa: boolean
-  assinatura: string | null
   pessoas: PessoaNaColuna[]
   /** A página mostra a chamada (e não o saguão, aberto por cima de uma sala conectada). */
   aMostra: boolean

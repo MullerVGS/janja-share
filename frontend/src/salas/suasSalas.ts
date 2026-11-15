@@ -14,30 +14,22 @@ const VERSAO = 1
 /** Mais que isso não cabe numa olhada; a mais antiga sai. */
 export const LIMITE_DE_SUAS_SALAS = 12
 
-/** Depois disso a Sala certamente expirou (7 dias de guarda + folga) e o item só ocupa espaço. */
+/** Um mês sem entrar: o link ainda traz a Sala de volta, mas o item já só ocupa espaço. */
 const ESQUECER_DEPOIS_MS = 30 * 24 * 60 * 60 * 1000
 
 export interface SalaLembrada {
   slug: string
   nome: string
   privada: boolean
-  /** A assinatura mais recente que este navegador recebeu — o `?k=` do link. */
-  assinatura: string | null
   /** Última vez que este navegador entrou nela, em ms. */
   em: number
 }
 
 function ehSalaLembrada(valor: unknown): valor is SalaLembrada {
   if (valor === null || typeof valor !== 'object') return false
-  const { slug, nome, privada, assinatura, em } = valor as Partial<SalaLembrada>
-  return (
-    typeof slug === 'string' &&
-    slug !== '' &&
-    typeof nome === 'string' &&
-    typeof privada === 'boolean' &&
-    (assinatura === null || typeof assinatura === 'string') &&
-    typeof em === 'number'
-  )
+  const { slug, nome, privada, em } = valor as Partial<SalaLembrada>
+  return typeof slug === 'string' && slug !== '' && typeof nome === 'string' && typeof privada === 'boolean' && typeof em === 'number'
+
 }
 
 export function lerSuasSalas(agora = Date.now()): SalaLembrada[] {
@@ -52,6 +44,8 @@ export function lerSuasSalas(agora = Date.now()): SalaLembrada[] {
   if (versao !== VERSAO || !Array.isArray(salas)) return []
   return salas
     .filter(ehSalaLembrada)
+    // Itens de antes do ADR 0024 trazem `assinatura`: a lista a esquece na leitura.
+    .map(({ slug, nome, privada, em }) => ({ slug, nome, privada, em }))
     .filter((sala) => agora - sala.em < ESQUECER_DEPOIS_MS)
     .sort((a, b) => b.em - a.em)
     .slice(0, LIMITE_DE_SUAS_SALAS)

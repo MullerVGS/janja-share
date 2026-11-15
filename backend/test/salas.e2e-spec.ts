@@ -334,9 +334,9 @@ describe('salas/', () => {
   })
 
   describe('POST /api/salas/:slug/entrar', () => {
-    it('sala inexistente devolve 404 sala_nao_existe', async () => {
+    it('caminho que não vira slug nenhum devolve 404 sala_nao_existe', async () => {
       const res = await request(app.getHttpServer())
-        .post('/api/salas/nao-existe/entrar')
+        .post('/api/salas/---/entrar')
         .set('X-Forwarded-For', ipDeTeste())
         .send({ seuNome: 'Ana' })
 

@@ -272,10 +272,7 @@ export function Sala() {
     if (entrando) ocultarAMoldura()
   }
 
-  const linkCompleto = `${window.location.origin}${enderecoDaSala(
-    linkDaSala.link?.slug ?? slug,
-    linkDaSala.link?.assinatura ?? credenciais?.assinatura,
-  )}`
+  const linkCompleto = `${window.location.origin}${enderecoDaSala(linkDaSala.link?.slug ?? slug)}`
 
   async function copiarLink() {
     try {
@@ -331,7 +328,7 @@ export function Sala() {
   const aindaAi = useAindaAi(sozinho && !compartilhamento.ativo, sair)
 
   // A Sala privada não mostra o endereço na barra enquanto a minha Tela está no ar.
-  const enderecoVerdadeiro = enderecoDaSala(linkDaSala.link?.slug ?? slug, linkDaSala.link?.assinatura)
+  const enderecoVerdadeiro = enderecoDaSala(linkDaSala.link?.slug ?? slug)
   const mascarada = privada && compartilhamento.ativo
   useEffect(() => {
     if (!mascarada) return
@@ -388,7 +385,6 @@ export function Sala() {
         nome: nomeDaSala,
         privada,
         fixa,
-        assinatura: linkDaSala.link?.assinatura ?? null,
         aMostra: pagina === 'chamada',
         pessoas: palco.pessoas.map((pessoa) => ({
           chave: pessoa.chave,

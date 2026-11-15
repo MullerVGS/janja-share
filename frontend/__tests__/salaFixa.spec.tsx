@@ -8,7 +8,6 @@ import { gravarPreferencias } from '../src/preferencias'
 import { lembrarSala, lerSuasSalas } from '../src/salas/suasSalas'
 import { CHAVE_DA_SESSAO } from '../src/sessao/sessao'
 import { Sala } from '../src/telas/Sala/Sala'
-import { assinaturaFalsa } from './apoio/assinaturaFalsa'
 import { montar } from './apoio/montar'
 import { emitirNaSala, participanteFalso, salaFalsa } from './apoio/salaFalsa'
 import { credenciaisFalsas, guardarSessao } from './apoio/sessaoFalsa'
@@ -78,7 +77,6 @@ function credenciaisFixas(parcial: Partial<Credenciais> = {}): Credenciais {
     nomeDaSala: 'Eclipse',
     privada: false,
     fixa: true,
-    assinatura: 'nova.k',
     ...parcial,
   }
 }
@@ -94,18 +92,43 @@ afterEach(() => {
 })
 
 describe('sala fixa: o link é a identidade', () => {
-  it('com o nome guardado, o link entra direto, manda a assinatura e a URL fica com a assinatura nova', async () => {
+  it('com o nome guardado, o link entra direto, e a URL é só o slug', async () => {
     gravarPreferencias({ nome: 'Ana' })
-    const k = assinaturaFalsa('Eclipse', false)
     servir({ 'POST /api/salas/eclipse/entrar': { corpo: credenciaisFixas() } })
 
-    montarNa(`/sala/eclipse?k=${k}`)
+    montarNa('/sala/eclipse')
 
     expect(await screen.findByRole('region', { name: 'Sala Eclipse' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Seu nome')).not.toBeInTheDocument()
-    expect(chamadas.find((c) => c.caminho === '/api/salas/eclipse/entrar')?.corpo).toEqual({ seuNome: 'Ana', assinatura: k })
-    await waitFor(() => expect(endereco()).toBe('/sala/eclipse?k=nova.k'))
-    expect(lerSuasSalas()).toEqual([expect.objectContaining({ slug: 'eclipse', nome: 'Eclipse', assinatura: 'nova.k' })])
+    expect(chamadas.find((c) => c.caminho === '/api/salas/eclipse/entrar')?.corpo).toEqual({ seuNome: 'Ana' })
+    await waitFor(() => expect(endereco()).toBe('/sala/eclipse'))
+    expect(lerSuasSalas()).toEqual([{ slug: 'eclipse', nome: 'Eclipse', privada: false, em: expect.any(Number) }])
+  })
+
+  it('o link antigo, com a assinatura `?k=`, ainda entra — e a barra perde o `?k=`', async () => {
+    gravarPreferencias({ nome: 'Ana' })
+    servir({ 'POST /api/salas/eclipse/entrar': { corpo: credenciaisFixas() } })
+
+    montarNa('/sala/eclipse?k=WyJFY2xpcHNlIiwwLDE3NjMzMzc2MDBd.AAAAAAAAAAAAAAAAAAAAAA')
+
+    expect(await screen.findByRole('region', { name: 'Sala Eclipse' })).toBeInTheDocument()
+    expect(chamadas.find((c) => c.caminho === '/api/salas/eclipse/entrar')?.corpo).toEqual({ seuNome: 'Ana' })
+    await waitFor(() => expect(endereco()).toBe('/sala/eclipse'))
+  })
+
+  it('a Sala que "Suas salas" lembra leva o nome junto, para voltar com ele se tiver expirado', async () => {
+    gravarPreferencias({ nome: 'Ana' })
+    lembrarSala({ slug: 'eclipse-3', nome: 'Eclipse #3', privada: false })
+    servir({ 'POST /api/salas/eclipse-3/entrar': () => new Promise(() => {}) })
+
+    montarNa('/sala/eclipse-3')
+
+    const dialogo = screen.getByRole('dialog', { name: 'Entrando na sala' })
+    expect(within(dialogo).getByRole('status')).toHaveTextContent('Entrando em Eclipse #3 como Ana…')
+    expect(chamadas.find((c) => c.caminho === '/api/salas/eclipse-3/entrar')?.corpo).toEqual({
+      seuNome: 'Ana',
+      nomeDaSala: 'Eclipse #3',
+    })
   })
 
   it('enquanto entra direto, a espera diz onde e como — e dá para voltar', async () => {
@@ -113,7 +136,7 @@ describe('sala fixa: o link é a identidade', () => {
     servir({ 'POST /api/salas/eclipse/entrar': () => new Promise(() => {}) })
     const usuario = userEvent.setup()
 
-    montarNa(`/sala/eclipse?k=${assinaturaFalsa('Eclipse', false)}`)
+    montarNa('/sala/eclipse')
 
     const dialogo = screen.getByRole('dialog', { name: 'Entrando na sala' })
     expect(within(dialogo).getByRole('status')).toHaveTextContent('Entrando em Eclipse como Ana…')
@@ -121,102 +144,45 @@ describe('sala fixa: o link é a identidade', () => {
     expect(screen.getByText('início')).toBeInTheDocument()
   })
 
-  it('sem nome guardado, pergunta o nome e manda a assinatura junto', async () => {
-    const k = assinaturaFalsa('Eclipse', false)
+  it('sem nome guardado, pergunta o nome antes de entrar', async () => {
     servir({ 'POST /api/salas/eclipse/entrar': { corpo: credenciaisFixas() } })
     const usuario = userEvent.setup()
-    montarNa(`/sala/eclipse?k=${k}`)
+    montarNa('/sala/eclipse')
 
     const dialogo = screen.getByRole('dialog', { name: 'Entrar na sala' })
     await usuario.type(within(dialogo).getByLabelText('Seu nome'), 'Ana')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Entrar' }))
 
     expect(await screen.findByRole('region', { name: 'Sala Eclipse' })).toBeInTheDocument()
-    expect(chamadas.find((c) => c.caminho === '/api/salas/eclipse/entrar')?.corpo).toEqual({ seuNome: 'Ana', assinatura: k })
+    expect(chamadas.find((c) => c.caminho === '/api/salas/eclipse/entrar')?.corpo).toEqual({ seuNome: 'Ana' })
   })
 
-  it('a Sala fixa diz o prazo na sala; a efêmera diz que some', async () => {
+  it('a Sala fixa diz que volta pelo link; a efêmera diz que some', async () => {
     const daquiAUmaHora = Date.now() + 60 * 60 * 1000
     guardarSessao(credenciaisFixas(), daquiAUmaHora)
-    const { unmount } = montarNa('/sala/eclipse?k=nova.k')
-    expect(screen.getByText('fixa')).toHaveAttribute('title', 'Fica guardada por 7 dias depois que todos saírem.')
+    const { unmount } = montarNa('/sala/eclipse')
+    expect(screen.getByText('fixa')).toHaveAttribute('title', 'Volta pelo mesmo link depois que todos saírem.')
     fireEvent.click(screen.getAllByRole('button', { name: 'Convidar' })[0]!)
     const convite = screen.getByRole('dialog', { name: 'Convide a turma para Eclipse' })
-    expect(convite).toHaveTextContent('Fica guardada por 7 dias depois que todos saírem.')
-    expect(within(convite).getByLabelText('Link da sala')).toHaveValue(`${window.location.origin}/sala/eclipse?k=nova.k`)
+    expect(convite).toHaveTextContent('Volta pelo mesmo link depois que todos saírem.')
+    expect(within(convite).getByLabelText('Link da sala')).toHaveValue(`${window.location.origin}/sala/eclipse`)
     unmount()
 
-    guardarSessao(credenciaisFixas({ slug: 'rapida', nomeDaSala: 'Rápida', fixa: false, assinatura: null }), daquiAUmaHora)
+    guardarSessao(credenciaisFixas({ slug: 'rapida', nomeDaSala: 'Rápida', fixa: false }), daquiAUmaHora)
     montarNa('/sala/rapida')
     expect(screen.getByText('efêmera')).toHaveAttribute('title', 'Some quando todos saírem.')
     expect(endereco()).toBe('/sala/rapida')
     expect(lerSuasSalas().map((sala) => sala.slug)).toEqual(['eclipse'])
   })
-})
 
-describe('sala fixa: expirada com saída', () => {
-  it('sala_expirada: "Esta sala expirou" com o nome do link, e criar de novo usa mesmo nome e visibilidade', async () => {
+  it('sala_nao_existe: o caminho não vira Sala nenhuma, e a saída é o saguão', async () => {
     gravarPreferencias({ nome: 'Ana' })
-    const nova = credenciaisFixas({ slug: 'escondida-ffffff', nomeDaSala: 'Escondida', privada: true, assinatura: 'novo.link' })
-    servir({
-      'POST /api/salas/escondida-abc123/entrar': { status: 404, corpo: { erro: 'sala_expirada' } },
-      'POST /api/salas': { status: 201, corpo: nova },
-    })
+    servir({ 'POST /api/salas/---/entrar': { status: 404, corpo: { erro: 'sala_nao_existe' } } })
     const usuario = userEvent.setup()
-    montarNa(`/sala/escondida-abc123?k=${assinaturaFalsa('Escondida', true, Date.now() - 1000)}`)
-
-    const dialogo = await screen.findByRole('dialog', { name: 'Esta sala expirou' })
-    expect(dialogo).toHaveTextContent('Ninguém voltou a Escondida em 7 dias')
-    expect(dialogo).toHaveTextContent('A nova se chama Escondida, é privada e ganha um link novo.')
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Criar de novo com o mesmo nome' }))
-
-    expect(await screen.findByRole('region', { name: 'Sala Escondida' })).toBeInTheDocument()
-    expect(chamadas.find((c) => c.metodo === 'POST' && c.caminho === '/api/salas')?.corpo).toEqual({
-      nome: 'Escondida',
-      privada: true,
-      seuNome: 'Ana',
-    })
-    await waitFor(() => expect(endereco()).toBe('/sala/escondida-ffffff?k=novo.link'))
-  })
-
-  it('sala_nao_existe sem assinatura: também expirou, com o nome que "Suas salas" lembra', async () => {
-    gravarPreferencias({ nome: 'Ana' })
-    lembrarSala({ slug: 'eclipse-3', nome: 'Eclipse #3', privada: false, assinatura: null })
-    servir({ 'POST /api/salas/eclipse-3/entrar': { status: 404, corpo: { erro: 'sala_nao_existe' } } })
-
-    montarNa('/sala/eclipse-3')
-
-    const dialogo = await screen.findByRole('dialog', { name: 'Esta sala expirou' })
-    expect(dialogo).toHaveTextContent('#eclipse-3 não está mais no ar e não ficou guardada.')
-    expect(dialogo).toHaveTextContent('A nova se chama Eclipse #3.')
-  })
-
-  it('a turma recriou primeiro (sala_existe): entra na que já existe', async () => {
-    gravarPreferencias({ nome: 'Ana' })
-    let tentativas = 0
-    servir({
-      'POST /api/salas/eclipse/entrar': () =>
-        tentativas++ === 0 ? { status: 404, corpo: { erro: 'sala_expirada' } } : { corpo: credenciaisFixas() },
-      'POST /api/salas': { status: 409, corpo: { erro: 'sala_existe' } },
-    })
-    const usuario = userEvent.setup()
-    montarNa(`/sala/eclipse?k=${assinaturaFalsa('Eclipse', false, Date.now() - 1000)}`)
-
-    await usuario.click(await screen.findByRole('button', { name: 'Criar de novo com o mesmo nome' }))
-
-    expect(await screen.findByRole('region', { name: 'Sala Eclipse' })).toBeInTheDocument()
-    expect(tentativas).toBe(2)
-  })
-
-  it('assinatura_invalida: explica que o link chegou alterado e não oferece recriar', async () => {
-    gravarPreferencias({ nome: 'Ana' })
-    servir({ 'POST /api/salas/eclipse/entrar': { status: 404, corpo: { erro: 'assinatura_invalida' } } })
-    const usuario = userEvent.setup()
-    montarNa('/sala/eclipse?k=adulterada.x')
+    montarNa('/sala/---')
 
     const dialogo = await screen.findByRole('dialog', { name: 'Este link não abre a sala' })
     expect(dialogo).toHaveTextContent('alterado ou incompleto')
-    expect(within(dialogo).queryByRole('button', { name: /Criar de novo/ })).not.toBeInTheDocument()
     await usuario.click(within(dialogo).getByRole('button', { name: 'Voltar ao saguão' }))
     expect(screen.getByText('início')).toBeInTheDocument()
   })
@@ -226,28 +192,28 @@ describe('sala fixa: nome e visibilidade depois de criar', () => {
   function salaComAna() {
     const eu = participanteFalso('ana-a1b2c3', 'Ana')
     falso.sala = salaFalsa(eu)
-    guardarSessao(credenciaisFixas({ assinatura: 'a.a' }), Date.now() + 60 * 60 * 1000)
-    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false, assinatura: 'a.a' })
-    return montarNa('/sala/eclipse?k=a.a')
+    guardarSessao(credenciaisFixas(), Date.now() + 60 * 60 * 1000)
+    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false })
+    return montarNa('/sala/eclipse')
   }
 
   it('alguém muda o nome: URL, convite, sessão e "Suas salas" seguem o link novo, e a conexão não reinicia', async () => {
     salaComAna()
-    expect(endereco()).toBe('/sala/eclipse?k=a.a')
+    expect(endereco()).toBe('/sala/eclipse')
 
     act(() =>
       emitirNaSala(
         falso.sala!,
         RoomEvent.RoomMetadataChanged,
-        JSON.stringify({ slug: 'lua', nome: 'Lua', privada: false, fixa: true, assinatura: 'b.b', anteriores: ['eclipse'] }),
+        JSON.stringify({ slug: 'lua', nome: 'Lua', privada: false, fixa: true, anteriores: ['eclipse'] }),
       ),
     )
 
-    await waitFor(() => expect(endereco()).toBe('/sala/lua?k=b.b'))
+    await waitFor(() => expect(endereco()).toBe('/sala/lua'))
     expect(screen.getByRole('region', { name: 'Sala Lua' })).toBeInTheDocument()
     expect(screen.getByText(/A sala agora se chama Lua\. O link mudou junto/)).toBeInTheDocument()
     expect(Object.keys(sessaoGuardada())).toEqual(['lua'])
-    expect(lerSuasSalas().map((sala) => [sala.slug, sala.assinatura])).toEqual([['lua', 'b.b']])
+    expect(lerSuasSalas().map((sala) => sala.slug)).toEqual(['lua'])
     expect(new Set(falso.credenciaisVistas).size).toBe(1)
   })
 
@@ -255,7 +221,7 @@ describe('sala fixa: nome e visibilidade depois de criar', () => {
     salaComAna()
     servir({
       'PATCH /api/salas/eclipse': {
-        corpo: { slug: 'lua-c0ffee', nomeDaSala: 'Lua', privada: true, fixa: true, assinatura: 'c.c' },
+        corpo: { slug: 'lua-c0ffee', nomeDaSala: 'Lua', privada: true, fixa: true },
       },
     })
     const usuario = userEvent.setup()
@@ -269,7 +235,7 @@ describe('sala fixa: nome e visibilidade depois de criar', () => {
     expect(dialogo).toHaveTextContent('O link pode mudar')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
 
-    await waitFor(() => expect(endereco()).toBe('/sala/lua-c0ffee?k=c.c'))
+    await waitFor(() => expect(endereco()).toBe('/sala/lua-c0ffee'))
     expect(screen.queryByRole('dialog', { name: 'Ajustar sala' })).not.toBeInTheDocument()
     const patch = chamadas.find((c) => c.metodo === 'PATCH')
     expect(patch?.corpo).toEqual({ nome: 'Lua', privada: true })
@@ -289,6 +255,6 @@ describe('sala fixa: nome e visibilidade depois de criar', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
 
     expect(await within(dialogo).findByText(/Já existe uma sala com esse nome/)).toBeInTheDocument()
-    expect(endereco()).toBe('/sala/eclipse?k=a.a')
+    expect(endereco()).toBe('/sala/eclipse')
   })
 })

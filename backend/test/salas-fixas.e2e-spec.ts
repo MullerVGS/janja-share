@@ -1,7 +1,6 @@
 import { INestApplication } from '@nestjs/common'
 import { TokenVerifier } from 'livekit-server-sdk'
 import request from 'supertest'
-import { assinarLink } from '../src/salas/assinatura'
 import { LivekitTokenProvider } from '../src/shared/livekit/livekit-token.provider'
 import { SalaNoSfu } from '../src/shared/livekit/livekit-room.provider'
 import { LivekitRoomProviderFalso } from './salas-fake'
@@ -23,9 +22,7 @@ function sala(molde: Partial<SalaNoSfu> & Pick<SalaNoSfu, 'slug'>): SalaNoSfu {
   return { nomeNoSfu: `${molde.slug}-x1`, nome: molde.slug, pessoas: [], telasNoAr: 0, cheia: false, ...molde }
 }
 
-const OITO_DIAS_MS = 8 * 24 * 60 * 60 * 1000
-
-describe('salas fixas (ADR 0013)', () => {
+describe('salas fixas (ADR 0013, ADR 0024)', () => {
   let app: INestApplication
   let sfu: LivekitRoomProviderFalso
 
@@ -58,18 +55,18 @@ describe('salas fixas (ADR 0013)', () => {
   }
 
   describe('criar', () => {
-    it('sem dizer nada, a Sala nasce fixa e as credenciais trazem a assinatura do link', async () => {
+    it('sem dizer nada, a Sala nasce fixa, e o link é só o slug', async () => {
       const res = await criar({ nome: 'Eclipse' }).expect(201)
 
       expect(res.body).toMatchObject({ slug: 'eclipse', fixa: true, privada: false })
-      expect(res.body.assinatura).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}$/)
+      expect(res.body).not.toHaveProperty('assinatura')
       expect(sfu.salasAtuais[0]).toMatchObject({ slug: 'eclipse', fixa: true })
     })
 
-    it('"Apagar quando todos saírem" (fixa: false) faz a efêmera de sempre, sem assinatura', async () => {
+    it('"Apagar quando todos saírem" (fixa: false) faz a efêmera de sempre', async () => {
       const res = await criar({ nome: 'Rapidinha', fixa: false }).expect(201)
 
-      expect(res.body).toMatchObject({ fixa: false, assinatura: null })
+      expect(res.body).toMatchObject({ fixa: false })
       expect(sfu.salasAtuais[0]).toMatchObject({ fixa: false })
     })
 
@@ -133,24 +130,23 @@ describe('salas fixas (ADR 0013)', () => {
   })
 
   describe('entrar pelo link', () => {
-    it('Sala adormecida no SFU: entra pelo slug, mesmo sem assinatura, e recebe uma assinatura nova', async () => {
+    it('Sala adormecida no SFU: entra pelo slug', async () => {
       sfu.salasAtuais = [sala({ slug: 'eclipse', nome: 'Eclipse', fixa: true })]
 
       const res = await entrar('eclipse').expect(200)
 
       expect(res.body).toMatchObject({ slug: 'eclipse', nomeDaSala: 'Eclipse', fixa: true })
-      expect(typeof res.body.assinatura).toBe('string')
       expect(await salaDoToken(res.body.token)).toBe('eclipse-x1')
     })
 
-    it('SFU reiniciado: a assinatura recria a Sala com mesmo slug, nome e visibilidade, em encarnação nova', async () => {
+    it('Sala fora do SFU: o link a recria com mesmo slug, nome lembrado e visibilidade, em encarnação nova', async () => {
       const criada = await criar({ nome: 'Escondida', privada: true }).expect(201)
-      const { slug, assinatura } = criada.body as { slug: string; assinatura: string }
+      const { slug } = criada.body as { slug: string }
       const encarnacaoAntiga = sfu.salasAtuais[0].nomeNoSfu
 
-      sfu.salasAtuais = [] // o SFU perdeu tudo
+      sfu.salasAtuais = [] // expirou, ou o SFU reiniciou
 
-      const res = await entrar(slug, { assinatura }).expect(200)
+      const res = await entrar(slug, { nomeDaSala: 'Escondida' }).expect(200)
 
       expect(res.body).toMatchObject({ slug, nomeDaSala: 'Escondida', privada: true, fixa: true })
       expect(sfu.salasAtuais).toEqual([expect.objectContaining({ slug, nome: 'Escondida', privada: true, fixa: true })])
@@ -160,15 +156,33 @@ describe('salas fixas (ADR 0013)', () => {
       expect(await salaDoToken(criada.body.token)).toBe(encarnacaoAntiga)
     })
 
-    it('o grupo chegando junto depois do reinício faz uma encarnação só', async () => {
-      const assinatura = assinarLink({ slug: 'eclipse', nome: 'Eclipse', privada: false })
+    it('sem nome lembrado, nome e visibilidade saem do slug: o sufixo de seis hex faz a privada', async () => {
+      const privada = await entrar('ilha-profunda-7f3a91').expect(200)
+      const publica = await entrar('xr-boys').expect(200)
+
+      expect(privada.body).toMatchObject({ slug: 'ilha-profunda-7f3a91', nomeDaSala: 'Ilha profunda', privada: true, fixa: true })
+      expect(publica.body).toMatchObject({ slug: 'xr-boys', nomeDaSala: 'Xr boys', privada: false, fixa: true })
+    })
+
+    it('nome lembrado que não gera o slug do link é ignorado', async () => {
+      const res = await entrar('eclipse', { nomeDaSala: 'Outra Coisa' }).expect(200)
+
+      expect(res.body).toMatchObject({ slug: 'eclipse', nomeDaSala: 'Eclipse', privada: false })
+    })
+
+    it('a efêmera que sumiu volta pelo link como fixa', async () => {
+      const criada = await criar({ nome: 'Rapidinha', fixa: false }).expect(201)
+      sfu.salasAtuais = []
+
+      const res = await entrar(criada.body.slug, { nomeDaSala: 'Rapidinha' }).expect(200)
+
+      expect(res.body).toMatchObject({ slug: 'rapidinha', fixa: true })
+    })
+
+    it('o grupo chegando junto a uma Sala que expirou faz uma encarnação só', async () => {
       sfu.atrasoDeCriarMs = 50
 
-      const respostas = await Promise.all([
-        entrar('eclipse', { assinatura }),
-        entrar('eclipse', { assinatura }),
-        entrar('eclipse', { assinatura }),
-      ])
+      const respostas = await Promise.all([entrar('eclipse'), entrar('eclipse'), entrar('eclipse')])
 
       expect(respostas.map((r) => r.status)).toEqual([200, 200, 200])
       expect(sfu.salasAtuais).toHaveLength(1)
@@ -176,49 +190,13 @@ describe('salas fixas (ADR 0013)', () => {
       expect(new Set(salas).size).toBe(1)
     })
 
-    it('sem assinatura, a Sala que não existe é o 404 de sempre e nada nasce', async () => {
-      const res = await entrar('eclipse')
-
-      expect(res.status).toBe(404)
-      expect(res.body).toEqual({ erro: 'sala_nao_existe' })
-      expect(sfu.salasAtuais).toHaveLength(0)
-    })
-
-    it('assinatura adulterada ou de outro slug: 404 assinatura_invalida e nada nasce', async () => {
-      const assinatura = assinarLink({ slug: 'eclipse', nome: 'Eclipse', privada: false })
-      const [carga, mac] = assinatura.split('.')
-      const outraCarga = Buffer.from(JSON.stringify(['Eclipse', 1, JSON.parse(Buffer.from(carga, 'base64url').toString())[2]])).toString('base64url')
-
-      for (const [slug, ruim] of [
-        ['eclipse', `${outraCarga}.${mac}`],
-        ['outra-sala', assinatura],
-        ['eclipse', 'lixo'],
-      ]) {
-        const res = await entrar(slug, { assinatura: ruim })
-        expect(res.status).toBe(404)
-        expect(res.body).toEqual({ erro: 'assinatura_invalida' })
-      }
-      expect(sfu.salasAtuais).toHaveLength(0)
-    })
-
-    it('assinatura vencida: 404 sala_expirada e nada nasce', async () => {
-      const assinatura = assinarLink({ slug: 'eclipse', nome: 'Eclipse', privada: false }, Date.now() - OITO_DIAS_MS - 60_000)
-
-      const res = await entrar('eclipse', { assinatura })
-
-      expect(res.status).toBe(404)
-      expect(res.body).toEqual({ erro: 'sala_expirada' })
-      expect(sfu.salasAtuais).toHaveLength(0)
-    })
-
     it('recriar pelo link paga o freio de criar: a 11ª recriação no minuto espera', async () => {
       const ip = ipDeTeste()
       for (let i = 0; i < 10; i++) {
-        const slug = `volta-${i}`
-        await entrar(slug, { assinatura: assinarLink({ slug, nome: `Volta ${i}`, privada: false }) }, ip).expect(200)
+        await entrar(`volta-${i}`, {}, ip).expect(200)
       }
 
-      const res = await entrar('volta-10', { assinatura: assinarLink({ slug: 'volta-10', nome: 'Volta 10', privada: false }) }, ip)
+      const res = await entrar('volta-10', {}, ip)
 
       expect(res.status).toBe(429)
       expect(res.body).toEqual({ erro: 'espere' })
@@ -227,7 +205,7 @@ describe('salas fixas (ADR 0013)', () => {
     it('recriar respeita o teto das adormecidas', async () => {
       sfu.salasAtuais = Array.from({ length: 200 }, (_, i) => sala({ slug: `dormindo-${i}`, fixa: true }))
 
-      const res = await entrar('eclipse', { assinatura: assinarLink({ slug: 'eclipse', nome: 'Eclipse', privada: false }) })
+      const res = await entrar('eclipse')
 
       expect(res.status).toBe(429)
       expect(res.body).toEqual({ erro: 'muitas_guardadas' })
@@ -250,19 +228,17 @@ describe('salas fixas (ADR 0013)', () => {
       return pedido.send(corpo)
     }
 
-    it('quem está dentro muda o nome: mesma encarnação, slug novo, assinatura nova no metadata', async () => {
+    it('quem está dentro muda o nome: mesma encarnação, slug novo no metadata', async () => {
       const { token, nomeNoSfu } = await salaComAna({ nome: 'Eclipse' })
 
       const res = await ajustar('eclipse', token, { nome: 'Lua Cheia' }).expect(200)
 
       expect(res.body).toMatchObject({ slug: 'lua-cheia', nomeDaSala: 'Lua Cheia', privada: false, fixa: true })
-      expect(typeof res.body.assinatura).toBe('string')
       expect(sfu.metadataGravado[nomeNoSfu]).toEqual({
         slug: 'lua-cheia',
         nome: 'Lua Cheia',
         privada: false,
         fixa: true,
-        assinatura: res.body.assinatura,
         anteriores: ['eclipse'],
       })
       expect(sfu.salasAtuais).toHaveLength(1)
@@ -311,22 +287,31 @@ describe('salas fixas (ADR 0013)', () => {
       expect((await ajustar('nada', token, { nome: 'Lua' })).status).toBe(404)
     })
 
-    it('o link assinado de antes da troca leva à Sala renomeada; o slug antigo sem assinatura, não', async () => {
+    it('o link de antes da troca de nome leva à Sala renomeada', async () => {
+      const criada = await criar({ nome: 'Eclipse', privada: true }).expect(201)
+      const linkAntigo = criada.body.slug as string
+      const nomeNoSfu = sfu.salasAtuais[0].nomeNoSfu
+      sfu.presentes[nomeNoSfu] = [{ identidade: criada.body.identidade, nome: 'Ana', publicandoTela: false }]
+      await ajustar(linkAntigo, criada.body.token, { nome: 'Lua' }).expect(200)
+
+      const res = await entrar(linkAntigo).expect(200)
+
+      expect(res.body).toMatchObject({ nomeDaSala: 'Lua', privada: true, slug: `lua-${linkAntigo.slice(-6)}` })
+      expect(await salaDoToken(res.body.token)).toBe(nomeNoSfu)
+      expect(sfu.salasAtuais).toHaveLength(1)
+    })
+
+    it('o nome público antigo de uma Sala que virou privada não leva a ela: vira uma Sala nova', async () => {
       const criada = await criar({ nome: 'Eclipse' }).expect(201)
-      const linkAntigo = criada.body.assinatura as string
       const nomeNoSfu = sfu.salasAtuais[0].nomeNoSfu
       sfu.presentes[nomeNoSfu] = [{ identidade: criada.body.identidade, nome: 'Ana', publicandoTela: false }]
       await ajustar('eclipse', criada.body.token, { nome: 'Lua', privada: true }).expect(200)
 
-      const comLink = await entrar('eclipse', { assinatura: linkAntigo }).expect(200)
-      expect(comLink.body).toMatchObject({ nomeDaSala: 'Lua', privada: true })
-      expect(comLink.body.slug).toMatch(/^lua-[0-9a-f]{6}$/)
-      expect(await salaDoToken(comLink.body.token)).toBe(nomeNoSfu)
-      expect(sfu.salasAtuais).toHaveLength(1)
+      const res = await entrar('eclipse').expect(200)
 
-      const semLink = await entrar('eclipse')
-      expect(semLink.status).toBe(404)
-      expect(semLink.body).toEqual({ erro: 'sala_nao_existe' })
+      expect(res.body).toMatchObject({ slug: 'eclipse', privada: false })
+      expect(await salaDoToken(res.body.token)).not.toBe(nomeNoSfu)
+      expect(sfu.salasAtuais).toHaveLength(2)
     })
   })
 })

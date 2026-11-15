@@ -36,8 +36,8 @@ describe('saguão: suas salas', () => {
   })
 
   it('lista as lembradas — adormecidas também — e diz quem está numa delas agora', async () => {
-    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false, assinatura: 'a.b' })
-    lembrarSala({ slug: 'cofre-c0ffee', nome: 'Cofre', privada: true, assinatura: 'c.d' })
+    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false })
+    lembrarSala({ slug: 'cofre-c0ffee', nome: 'Cofre', privada: true })
     servir({
       'GET /api/salas': { corpo: [{ slug: 'eclipse', nome: 'Eclipse', pessoas: ['Bia', 'Caio'], telasNoAr: 1, cheia: false }] },
     })
@@ -53,8 +53,8 @@ describe('saguão: suas salas', () => {
     expect(await within(itens[1]!).findByText(/2 pessoas agora/)).toBeInTheDocument()
   })
 
-  it('entrar é um clique: vai para o link com a assinatura guardada', async () => {
-    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false, assinatura: 'a.b' })
+  it('entrar é um clique: vai para o link da Sala', async () => {
+    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false })
     servir({ 'GET /api/salas': { corpo: [] } })
     const usuario = userEvent.setup()
     montarInicio()
@@ -62,11 +62,11 @@ describe('saguão: suas salas', () => {
     const secao = await screen.findByRole('region', { name: 'Suas salas' })
     await usuario.click(within(secao).getByRole('button', { name: 'Entrar' }))
 
-    expect(screen.getByText('foi para /sala/eclipse?k=a.b')).toBeInTheDocument()
+    expect(screen.getByText('foi para /sala/eclipse')).toBeInTheDocument()
   })
 
   it('tirar da lista esquece a Sala neste navegador', async () => {
-    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false, assinatura: 'a.b' })
+    lembrarSala({ slug: 'eclipse', nome: 'Eclipse', privada: false })
     servir({ 'GET /api/salas': { corpo: [] } })
     const usuario = userEvent.setup()
     montarInicio()
@@ -96,11 +96,10 @@ describe('criar: fixa é o padrão', () => {
       nome: 'Ana',
       privada: false,
       fixa,
-      assinatura: fixa ? 'x.y' : null,
     }
   }
 
-  it('sem mexer em nada, a sala nasce fixa, o diálogo diz o prazo e o link sai com a assinatura', async () => {
+  it('sem mexer em nada, a sala nasce fixa, o diálogo diz que ela volta e o link é só o slug', async () => {
     gravarPreferencias({ nome: 'Ana' })
     servir({
       'GET /api/salas': { corpo: [] },
@@ -113,10 +112,10 @@ describe('criar: fixa é o padrão', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Criar sala' }))
     const dialogo = screen.getByRole('dialog')
     await within(dialogo).findByDisplayValue('Varanda Tranquila')
-    expect(dialogo).toHaveTextContent('Fica guardada por 7 dias depois que todos saírem.')
+    expect(dialogo).toHaveTextContent('Volta pelo mesmo link depois que todos saírem.')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Criar sala' }))
 
-    expect(await screen.findByText('foi para /sala/varanda-tranquila?k=x.y')).toBeInTheDocument()
+    expect(await screen.findByText('foi para /sala/varanda-tranquila')).toBeInTheDocument()
     expect(chamadas.find((c) => c.metodo === 'POST' && c.caminho === '/api/salas')?.corpo).toEqual({
       nome: 'Varanda Tranquila',
       seuNome: 'Ana',

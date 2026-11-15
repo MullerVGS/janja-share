@@ -317,12 +317,12 @@ describe('LivekitRoomProvider — ajustarSala()', () => {
 
     const provider = new LivekitRoomProvider()
     await provider.listarSalas(1000)
-    await provider.ajustarSala('jogatina-a1b2c3d4', { slug: 'lua', nome: 'Lua', privada: false, fixa: true, assinatura: 'x.y' })
+    await provider.ajustarSala('jogatina-a1b2c3d4', { slug: 'lua', nome: 'Lua', privada: false, fixa: true, anteriores: ['jogatina'] })
     await provider.listarSalas(1500)
 
     expect(espiao).toHaveBeenCalledWith(
       'jogatina-a1b2c3d4',
-      JSON.stringify({ slug: 'lua', nome: 'Lua', privada: false, fixa: true, assinatura: 'x.y' }),
+      JSON.stringify({ slug: 'lua', nome: 'Lua', privada: false, fixa: true, anteriores: ['jogatina'] }),
     )
     expect(espiaoListRooms).toHaveBeenCalledTimes(2)
   })

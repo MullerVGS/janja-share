@@ -36,7 +36,6 @@ export function Trilho({ suasSalas, noAr, salaAtual, noSaguao, aoIrAoSaguao, aoE
             slug: salaAtual.slug,
             nome: salaAtual.nome,
             privada: salaAtual.privada,
-            assinatura: salaAtual.assinatura,
             em: Date.now(),
           },
           ...suasSalas,

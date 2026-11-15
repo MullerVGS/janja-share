@@ -5,14 +5,20 @@
  * A troca é só da barra (`history.replaceState`), por fora do roteador: o app continua sabendo o
  * slug de verdade. O endereço verdadeiro fica na `sessionStorage` desta aba, e é ele que volta se
  * a pessoa der F5 com o endereço escondido — a máscara não pode custar a Sala.
+ *
+ * O mascarado fica fora de `/sala/` (ADR 0024): como o link sozinho cria a Sala que não está no
+ * ar, um `/sala/<nome>-oculta` copiado da barra virava uma Sala de verdade e dividia a turma.
+ * Em `/oculta/<nome>`, ele só explica que o endereço foi escondido.
  */
 export const CHAVE_DA_MASCARA = 'janja-share.mascara'
 
 /** O sufixo sorteado de 6 hex (ADR 0011), no fim do caminho. */
 const SUFIXO_PRIVADO = /-[0-9a-f]{6}$/
 
+export const PREFIXO_DO_MASCARADO = '/oculta/'
+
 export function caminhoMascarado(slug: string): string {
-  return `/sala/${encodeURIComponent(slug.replace(SUFIXO_PRIVADO, '-oculta'))}`
+  return `${PREFIXO_DO_MASCARADO}${encodeURIComponent(slug.replace(SUFIXO_PRIVADO, ''))}`
 }
 
 interface Mascara {

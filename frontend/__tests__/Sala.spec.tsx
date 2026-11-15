@@ -769,22 +769,23 @@ describe('sala: polimento (ticket 04)', () => {
     const usuario = userEvent.setup()
     const daquiAUmaHora = Date.now() + 60 * 60 * 1000
     guardarSessao(
-      { ...credenciaisFalsas(daquiAUmaHora, 'Ana', 'cofre-c0ffee'), privada: true, fixa: true, assinatura: 'a.b' },
+      { ...credenciaisFalsas(daquiAUmaHora, 'Ana', 'cofre-c0ffee'), privada: true, fixa: true },
       daquiAUmaHora,
     )
-    window.history.replaceState(null, '', '/sala/cofre-c0ffee?k=a.b')
+    window.history.replaceState(null, '', '/sala/cofre-c0ffee')
     montar(
       <Routes>
         <Route path="/sala/:slug" element={<Cenario />} />
       </Routes>,
-      '/sala/cofre-c0ffee?k=a.b',
+      '/sala/cofre-c0ffee',
     )
 
     await usuario.click(screen.getByRole('button', { name: 'simular compartilhar' }))
-    expect(window.location.pathname).toBe('/sala/cofre-oculta')
+    // Fora de `/sala/`: copiado da barra, o mascarado não vira Sala (ADR 0024).
+    expect(window.location.pathname).toBe('/oculta/cofre')
 
     await usuario.click(screen.getByRole('button', { name: 'simular parar' }))
-    expect(`${window.location.pathname}${window.location.search}`).toBe('/sala/cofre-c0ffee?k=a.b')
+    expect(`${window.location.pathname}${window.location.search}`).toBe('/sala/cofre-c0ffee')
     window.history.replaceState(null, '', '/')
   })
 })
