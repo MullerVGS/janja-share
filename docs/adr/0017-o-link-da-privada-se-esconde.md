@@ -1,6 +1,6 @@
 # 0017 — O endereço da Sala privada se esconde enquanto a Tela está no ar
 
-Status: aceito
+Status: aceito, alterado pelo [0024](0024-o-link-e-so-o-slug.md) (o mascarado sai de `/sala/`)
 Registro: 2026-10-22
 
 ## Contexto

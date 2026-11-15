@@ -12,11 +12,11 @@ O janja-share permite compartilhar tela em salas que a turma reabre pelo mesmo l
 
 **Acordada** e **adormecida** — estados da Sala viva no SFU: acordada tem gente (ou é efêmera nos instantes antes de sumir); adormecida é a fixa sem ninguém. O saguão mostra só as públicas acordadas.
 
-**Expirada** — a Sala que não volta mais pelo link: o prazo da guarda passou, ou ela era efêmera.
+**Expirada** — a Sala que saiu do SFU: o prazo da guarda passou, ou ela era efêmera. Ela volta pelo link, numa encarnação nova.
 
 **Encarnação** — cada vida de uma Sala no SFU, com nome interno `<slug>-<nonce>`. Recriar a Sala pelo link faz uma encarnação nova; mudar nome ou visibilidade não.
 
-**Link da Sala** — o endereço `/sala/<slug>` e, na fixa, a assinatura `?k=`, que a traz de volta se o SFU tiver reiniciado. O link é a identidade da Sala: é ele que vai no convite e em Suas salas.
+**Link da Sala** — o endereço `/sala/<slug>`, e só. O link é a identidade da Sala: é ele que vai no convite e em Suas salas, e é ele que traz de volta a Sala que expirou, com o nome e a visibilidade que o slug diz.
 
 **Suas salas** — as Salas fixas que este navegador visitou, guardadas só nele, para voltar em um clique.
 
