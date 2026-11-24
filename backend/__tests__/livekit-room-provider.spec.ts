@@ -21,10 +21,10 @@ function sala(overrides: Partial<Room> = {}): Room {
   })
 }
 
-function participante(nome: string, publicandoTela = false, microfone?: 'aberto' | 'mudo'): ParticipantInfo {
+function participante(nome: string, publicandoTela = false, microfone?: 'aberto' | 'mudo', entrouEmMs = 0): ParticipantInfo {
   const tracks: TrackInfo[] = publicandoTela ? [new TrackInfo({ source: TrackSource.SCREEN_SHARE })] : []
   if (microfone) tracks.push(new TrackInfo({ source: TrackSource.MICROPHONE, muted: microfone === 'mudo' }))
-  return new ParticipantInfo({ identity: `${nome}-abc123`, name: nome, tracks })
+  return new ParticipantInfo({ identity: `${nome}-abc123`, name: nome, tracks, joinedAtMs: BigInt(entrouEmMs) })
 }
 
 describe('LivekitRoomProvider — SFU fora do ar (rede real)', () => {
@@ -85,6 +85,34 @@ describe('LivekitRoomProvider — listarSalas() com o SDK dublado', () => {
       { nome: 'Bea', aoVivo: false, microfoneAberto: false },
       { nome: 'Cid', aoVivo: false, microfoneAberto: false },
     ])
+  })
+
+  it('põe os presentes na ordem de chegada, e não na ordem de mapa em que o SFU os devolve', async () => {
+    jest.spyOn(RoomServiceClient.prototype, 'listRooms').mockResolvedValue([sala({ numParticipants: 3 })])
+    jest
+      .spyOn(RoomServiceClient.prototype, 'listParticipants')
+      .mockResolvedValue([
+        participante('Cid', false, undefined, 3_000),
+        participante('Ana', true, undefined, 1_000),
+        participante('Bea', false, undefined, 2_000),
+      ])
+
+    const [jogatina] = await new LivekitRoomProvider().listarSalas()
+
+    expect(jogatina?.pessoas).toEqual(['Ana', 'Bea', 'Cid'])
+    expect(jogatina?.presentes?.map((presente) => presente.nome)).toEqual(['Ana', 'Bea', 'Cid'])
+  })
+
+  it('sem `joinedAtMs` (SFU antigo), ordena pelo segundo da chegada', async () => {
+    jest.spyOn(RoomServiceClient.prototype, 'listRooms').mockResolvedValue([sala({ numParticipants: 2 })])
+    jest.spyOn(RoomServiceClient.prototype, 'listParticipants').mockResolvedValue([
+      new ParticipantInfo({ identity: 'bea', name: 'Bea', joinedAt: BigInt(20) }),
+      new ParticipantInfo({ identity: 'ana', name: 'Ana', joinedAt: BigInt(10) }),
+    ])
+
+    const [jogatina] = await new LivekitRoomProvider().listarSalas()
+
+    expect(jogatina?.pessoas).toEqual(['Ana', 'Bea'])
   })
 
   it('lê a visibilidade do metadata; ausência continua significando sala pública', async () => {

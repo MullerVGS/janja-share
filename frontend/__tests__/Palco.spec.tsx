@@ -18,6 +18,7 @@ interface Cenario {
   volumes?: ControleDeVolumes
   /** A sala inteira começa com a interface visível; testar o oposto é escolha explícita do teste. */
   interfaceVisivel?: boolean
+  pilhaFixa?: boolean
   /** A sala começa fora da imersão; entrar nela é escolha explícita do teste. */
   imersao?: boolean
   aoTentarDeNovo?: (identidade: string) => void
@@ -35,6 +36,7 @@ function Palquinho({
   aoAlternarImersao = vi.fn(),
   volumes = volumesFalsos(),
   interfaceVisivel = true,
+  pilhaFixa = false,
   imersao = false,
   aoTentarDeNovo = vi.fn(),
   minhaConexao = ConnectionState.Connected,
@@ -52,6 +54,7 @@ function Palquinho({
       aoAlternarImersao={aoAlternarImersao}
       volumes={volumes}
       interfaceVisivel={interfaceVisivel}
+      pilhaFixa={pilhaFixa}
       imersao={imersao}
       zoom={zoom}
       aoTentarDeNovo={aoTentarDeNovo}
@@ -144,6 +147,18 @@ describe('palco: as miniaturas', () => {
     expect(screen.queryByRole('button', { name: 'Pôr a tela de Caio no palco' })).not.toBeInTheDocument()
 
     rerender(<Palquinho {...cenario} interfaceVisivel />)
+    expect(screen.getByRole('button', { name: 'Pôr a tela de Caio no palco' })).toBeInTheDocument()
+  })
+
+  it('a pilha fixa fica à mostra com a interface escondida — quem está no ar não perde as outras Telas', () => {
+    render(
+      <Palquinho
+        emDestaque={peca('Bia', { ehTela: true })}
+        miniaturas={[peca('Caio', { ehTela: true })]}
+        interfaceVisivel={false}
+        pilhaFixa
+      />,
+    )
     expect(screen.getByRole('button', { name: 'Pôr a tela de Caio no palco' })).toBeInTheDocument()
   })
 

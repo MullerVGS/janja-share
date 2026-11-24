@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Credenciais } from '../../api/salas'
+import { pedirParaAssistir } from '../../salas/assistirAoEntrar'
 import { gravarPreferencias, lerPreferencias } from '../../preferencias'
 import { enderecoDaSala } from '../../salas/link'
 import { useSalasNoAr } from '../../salas/useSalasNoAr'
@@ -10,7 +11,7 @@ import { IconeMarca, IconeSalaDeVoz } from '../../ui/Icone'
 import { DialogoCriarSala } from '../Inicio/DialogoCriarSala'
 import { ColunaDeSalas } from './ColunaDeSalas'
 import { Trilho } from './Trilho'
-import type { SalaAtual } from './tipos'
+import type { PessoaNaColuna, SalaAtual } from './tipos'
 import estilos from './Casca.module.css'
 
 /** Abaixo disto a casca vira o app de celular: a lista (trilho + coluna) é uma tela e a página é outra. */
@@ -27,6 +28,8 @@ interface Props {
   aoIrAoSaguao(): void
   /** Escolher a Sala atual na coluna ou no trilho: trazer a chamada de volta à página. */
   aoMostrarSalaAtual?(): void
+  /** O "Ao vivo" de alguém na Sala atual: pôr a Tela dessa Pessoa no palco (pela chave do quadro). */
+  aoAssistirNaSalaAtual?(chaveDaPessoa: string): void
   aoAjustarSala?(): void
   /** Painel de voz (dentro de uma Sala) e painel da pessoa, no rodapé do trilho e da coluna. */
   paineis: ReactNode
@@ -50,6 +53,7 @@ export function Casca({
   noSaguao,
   aoIrAoSaguao,
   aoMostrarSalaAtual,
+  aoAssistirNaSalaAtual,
   aoAjustarSala,
   paineis,
   pagina,
@@ -69,6 +73,17 @@ export function Casca({
       aoMostrarSalaAtual()
       return
     }
+    navegar(enderecoDaSala(slug))
+  }
+
+  // De outra Sala só se sabe o nome de quem está ao vivo: o pedido segue até a Sala nova, que
+  // casa pelo nome quando a Tela chegar.
+  function assistir(slug: string, pessoa: PessoaNaColuna) {
+    if (salaAtual?.slug === slug && aoAssistirNaSalaAtual) {
+      aoAssistirNaSalaAtual(pessoa.chave)
+      return
+    }
+    pedirParaAssistir(slug, pessoa.nome)
     navegar(enderecoDaSala(slug))
   }
 
@@ -119,6 +134,7 @@ export function Casca({
             erro={lista.isError ? lista.error : null}
             salaAtual={salaAtual}
             aoEscolher={(slug) => escolher(slug)}
+            aoAssistir={assistir}
             aoAjustar={aoAjustarSala}
             rodape={rodapeDaColuna}
           />

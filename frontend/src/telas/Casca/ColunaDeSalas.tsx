@@ -18,6 +18,8 @@ interface Props {
   erro: unknown
   salaAtual: SalaAtual | null
   aoEscolher(slug: string): void
+  /** O "Ao vivo" de alguém: assistir a Tela daquela Pessoa, entrando na Sala se preciso. */
+  aoAssistir?(slug: string, pessoa: PessoaNaColuna): void
   /** O ⚙ da Sala atual: mudar nome e visibilidade. */
   aoAjustar?(): void
   /** O que fecha a coluna por baixo, acima dos painéis — o rodapé do saguão no celular. */
@@ -58,33 +60,54 @@ function linhasDa(noAr: SalaNaLista[] | undefined, salaAtual: SalaAtual | null):
   return publicas.map((linha, indice) => (indice === naLista ? atual : linha))
 }
 
-function PessoaDaSala({ pessoa }: { pessoa: PessoaNaColuna }) {
+function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssistir?: () => void }) {
+  const conteudo = (
+    <>
+      <Avatar nome={pessoa.nome} tamanho={24} falando={pessoa.falando} />
+      <span className={estilos.nomeDaPessoa} data-falando={pessoa.falando || undefined}>
+        {pessoa.nome}
+      </span>
+      <span className={estilos.icones}>
+        {pessoa.comProblema && (
+          <span
+            className={estilos.alerta}
+            role="img"
+            aria-label={`${pessoa.nome} pode estar com problemas de conexão`}
+            title={`${pessoa.nome} pode estar com problemas para se conectar à sala`}
+          >
+            !
+          </span>
+        )}
+        {pessoa.aoVivo && <span className={estilos.aoVivo}>Ao vivo</span>}
+        {!pessoa.microfoneAberto && (
+          <span className={estilos.mudo} title="microfone fechado" aria-label="microfone fechado" role="img">
+            <IconeMicrofoneMudo tamanho={16} />
+          </span>
+        )}
+      </span>
+    </>
+  )
+  // Quem está ao vivo é a linha que se clica, como no Discord: é ali que se procura a Tela, e
+  // não na pilha do palco. A sua não — ela você já vê no próprio monitor.
+  if (pessoa.aoVivo && !pessoa.proprio && aoAssistir) {
+    const rotulo = `Assistir a tela de ${pessoa.nome}`
+    return (
+      <li className={estilos.pessoa}>
+        <button
+          type="button"
+          className={estilos.conteudoDaPessoa}
+          aria-label={rotulo}
+          title={rotulo}
+          onClick={aoAssistir}
+        >
+          {conteudo}
+        </button>
+      </li>
+    )
+  }
   return (
     <li className={estilos.pessoa}>
-      <span className={estilos.conteudoDaPessoa}>
-        <Avatar nome={pessoa.nome} tamanho={24} falando={pessoa.falando} />
-        <span className={estilos.nomeDaPessoa} data-falando={pessoa.falando || undefined}>
-          {pessoa.nome}
-        </span>
-        <span className={estilos.icones}>
-          {pessoa.comProblema && (
-            <span
-              className={estilos.alerta}
-              role="img"
-              aria-label={`${pessoa.nome} pode estar com problemas de conexão`}
-              title={`${pessoa.nome} pode estar com problemas para se conectar à sala`}
-            >
-              !
-            </span>
-          )}
-          {pessoa.aoVivo && <span className={estilos.aoVivo}>Ao vivo</span>}
-          {!pessoa.microfoneAberto && (
-            <span className={estilos.mudo} title="microfone fechado" aria-label="microfone fechado" role="img">
-              <IconeMicrofoneMudo tamanho={16} />
-            </span>
-          )}
-        </span>
-      </span>
+      <span className={estilos.conteudoDaPessoa}>{conteudo}</span>
     </li>
   )
 }
@@ -92,9 +115,10 @@ function PessoaDaSala({ pessoa }: { pessoa: PessoaNaColuna }) {
 /**
  * A coluna das salas: o cabeçalho com o nome do produto e as Salas públicas acordadas como
  * canais de voz, cada uma com quem está dentro — avatar, microfone fechado e o selo "Ao vivo" de
- * quem compartilha. Clicar entra; a Sala atual fica acesa e ganha o ⚙ de ajustar.
+ * quem compartilha. Clicar entra; a Sala atual fica acesa e ganha o ⚙ de ajustar. Clicar em quem
+ * está ao vivo assiste a Tela dessa Pessoa (ADR 0025).
  */
-export function ColunaDeSalas({ noAr, carregando, erro, salaAtual, aoEscolher, aoAjustar, rodape }: Props) {
+export function ColunaDeSalas({ noAr, carregando, erro, salaAtual, aoEscolher, aoAssistir, aoAjustar, rodape }: Props) {
   const linhas = linhasDa(noAr, salaAtual)
 
   return (
@@ -161,7 +185,11 @@ export function ColunaDeSalas({ noAr, carregando, erro, salaAtual, aoEscolher, a
                 {linha.pessoas.length > 0 && (
                   <ul className={estilos.pessoas} aria-label={`Quem está em ${linha.nome}`}>
                     {linha.pessoas.map((pessoa) => (
-                      <PessoaDaSala key={pessoa.chave} pessoa={pessoa} />
+                      <PessoaDaSala
+                        key={pessoa.chave}
+                        pessoa={pessoa}
+                        aoAssistir={aoAssistir && !(linha.cheia && !atual) ? () => aoAssistir(linha.slug, pessoa) : undefined}
+                      />
                     ))}
                   </ul>
                 )}

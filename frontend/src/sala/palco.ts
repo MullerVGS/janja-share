@@ -71,8 +71,35 @@ export function nomeDoParticipante(participante: Participant): string {
 }
 
 /** A chave da peça da tela de quem quer que seja — o mesmo nome que `montarPalco` dá a ela. */
-function chaveDaTela(identidade: string): string {
+export function chaveDaTela(identidade: string): string {
   return `tela:${identidade}`
+}
+
+const PREFIXO_DA_PESSOA = 'pessoa:'
+
+/** A chave do quadro da Pessoa — a mesma que a coluna de salas recebe para a Sala atual. */
+function chaveDaPessoa(identidade: string): string {
+  return `${PREFIXO_DA_PESSOA}${identidade}`
+}
+
+/** A chave da Tela da Pessoa daquela chave de quadro; `null` se a chave não é de Pessoa. */
+export function chaveDaTelaDaPessoa(chave: string): string | null {
+  return chave.startsWith(PREFIXO_DA_PESSOA) ? chaveDaTela(chave.slice(PREFIXO_DA_PESSOA.length)) : null
+}
+
+/**
+ * Em ordem de chegada, igual para todos e igual à coluna de salas vista de fora (o servidor
+ * ordena pelo mesmo `joinedAt`). O SDK põe você primeiro e os outros na ordem em que os
+ * conheceu, então cada Pessoa via uma ordem, e a ordem mudava ao entrar na Sala. Quem ainda não
+ * tem hora de chegada (você, antes de conectar) vai para o fim; a identidade desempata.
+ */
+function emOrdemDeChegada(participantes: Participant[]): Participant[] {
+  const chegada = (participante: Participant) => participante.joinedAt?.getTime() ?? Number.POSITIVE_INFINITY
+  return [...participantes].sort((a, b) => {
+    const diferenca = chegada(a) - chegada(b)
+    if (diferenca !== 0 && !Number.isNaN(diferenca)) return diferenca
+    return a.identity.localeCompare(b.identity)
+  })
 }
 
 /**
@@ -101,10 +128,11 @@ export function montarPalco(
 
   const telas: Peca[] = []
   const pessoas: Peca[] = []
-  // A ordem importa: `decidirFoco` promove `palco.telas[0]` quando o palco fica vago. Você
-  // primeiro, e depois os outros na ordem em que o SDK os conheceu — a sua tela é a que você
-  // mais quer ver assumir, e entre as alheias não há carimbo de hora para ordenar.
-  const participantes: Participant[] = [sala.localParticipant, ...sala.remoteParticipants.values()]
+  // A ordem importa: `decidirFoco` promove `palco.telas[0]` quando o palco fica vago. As Telas
+  // dos outros vêm primeiro, em ordem de chegada, e a sua por último: a sua você já vê no próprio
+  // monitor, e quem está no ar procura a dos outros (ADR 0025).
+  const participantes = emOrdemDeChegada([sala.localParticipant, ...sala.remoteParticipants.values()])
+  let minhaTela: Peca | undefined
 
   for (const participante of participantes) {
     const proprio = participante.identity === sala.localParticipant.identity
@@ -114,7 +142,7 @@ export function montarPalco(
     const somDaTela = participante.getTrackPublication(Track.Source.ScreenShareAudio)
 
     pessoas.push({
-      chave: `pessoa:${participante.identity}`,
+      chave: chaveDaPessoa(participante.identity),
       identidade: participante.identity,
       nome: nomeDoParticipante(participante),
       ehTela: false,
@@ -129,7 +157,7 @@ export function montarPalco(
 
     // A tela muda continua sendo quadro: some a imagem, fica o cartão dizendo que está pausada.
     if (tela) {
-      telas.push({
+      const peca: Peca = {
         chave: chaveDaTela(participante.identity),
         identidade: participante.identity,
         nome: nomeDoParticipante(participante),
@@ -145,10 +173,13 @@ export function montarPalco(
         qualidade: participante.connectionQuality,
         naoVejo: !proprio && Boolean(naoVejo?.has(participante.identity)),
         redeFraca: !proprio && Boolean(redesFracas?.has(participante.identity)),
-      })
+      }
+      if (proprio) minhaTela = peca
+      else telas.push(peca)
     }
   }
 
+  if (minhaTela) telas.push(minhaTela)
   return { telas, pessoas }
 }
 

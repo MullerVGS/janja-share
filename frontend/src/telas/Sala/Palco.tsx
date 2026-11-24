@@ -28,6 +28,12 @@ interface Props {
   /** Se a interface flutuante está à mostra — `Sala.tsx` calcula com `useAutoOcultar`; pílulas
    * e miniaturas seguem o mesmo relógio, não o hover. */
   interfaceVisivel: boolean
+  /**
+   * A pilha fica à mostra mesmo com o ponteiro parado — enquanto você está no ar, para as Telas
+   * dos outros não sumirem de quem também compartilha (ADR 0025). Só o desenho: a assinatura
+   * continua seguindo a interface (ADR 0022), e a miniatura parada mostra o último quadro.
+   */
+  pilhaFixa?: boolean
   /** Na imersão o quadro fica com a janela toda: sem o respiro que o cabeçalho e a barra
    * ocupam no modo normal, e sem moldura — o CSS lê a marca que isto vira. */
   imersao: boolean
@@ -309,6 +315,7 @@ export function Palco({
   aoAlternarImersao,
   volumes,
   interfaceVisivel,
+  pilhaFixa = false,
   imersao,
   zoom,
   aoTentarDeNovo,
@@ -353,7 +360,7 @@ export function Palco({
         </div>
       )}
 
-      <Pilha pecas={outros} aoEscolher={aoFocar} volumes={volumes} minhaConexao={minhaConexao} visivel={interfaceVisivel} />
+      <Pilha pecas={outros} aoEscolher={aoFocar} volumes={volumes} minhaConexao={minhaConexao} visivel={interfaceVisivel || pilhaFixa} />
     </div>
   )
 }

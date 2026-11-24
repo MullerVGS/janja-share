@@ -7,6 +7,7 @@ import { estadoDaConexao, PRESO_SEM_ROTA_MS } from '../../sala/estadoDaConexao'
 import { decidirFoco, FOCO_INICIAL, type EstadoDoFoco } from '../../sala/foco'
 import { alternarAba, type Aba, type EstadoDaLateral } from '../../sala/lateral'
 import {
+  chaveDaTelaDaPessoa,
   chavesDasTelasPublicadas,
   comProblemaDeConexao,
   montarPalco,
@@ -33,6 +34,7 @@ import { useSonsDaSala } from '../../sala/useSonsDaSala'
 import { useVolumes, type ControleDeVolumes } from '../../sala/useVolumes'
 import { useZoom } from '../../sala/useZoom'
 import { useTituloDaAba } from '../../sala/tituloDaAba'
+import { esquecerPedidoParaAssistir, pedidoParaAssistir } from '../../salas/assistirAoEntrar'
 import { enderecoDaSala } from '../../salas/link'
 import { desmascarar, mascarar } from '../../salas/mascara'
 import { useLinkDaSala } from '../../salas/useLinkDaSala'
@@ -224,6 +226,16 @@ export function Sala() {
     telasAntes.current = telasPublicadas
     setFoco((atual) => decidirFoco(atual, palcoDoFoco, { tipo: 'palcoMudou', telasAntes: antes }))
   }, [palcoDoFoco, telasPublicadas])
+
+  // Quem chegou pelo "Ao vivo" de outra Sala, na coluna, assiste aquela Tela assim que ela vier.
+  useEffect(() => {
+    const nome = pedidoParaAssistir(slug)
+    if (nome === null) return
+    const tela = palcoDoFoco.telas.find((peca) => !peca.proprio && !peca.encerrada && peca.nome === nome)
+    if (!tela) return
+    esquecerPedidoParaAssistir()
+    setFoco({ chave: tela.chave })
+  }, [palcoDoFoco, slug])
 
   useEffect(() => {
     if (!linkCopiado) return
@@ -418,6 +430,8 @@ export function Sala() {
           aoEntrar={(novas) => {
             guardar(novas)
             setEntrada({ slug, credenciais: novas })
+            // A entrada grava o nome nas preferências, mas o painel da pessoa lia o de antes.
+            if (novas.nome.trim()) setMeuNome(novas.nome)
           }}
           aoVoltar={() => navegar('/', { replace: true })}
         />
@@ -431,6 +445,13 @@ export function Sala() {
 
   function focar(chave: string) {
     setFoco((atual) => decidirFoco(atual, palcoDoFoco, { tipo: 'clicouNaPeca', chave }))
+  }
+
+  /** O "Ao vivo" clicado na coluna: a Tela daquela Pessoa no palco, e a chamada à mostra. */
+  function assistirNaSalaAtual(chaveDaPessoa: string) {
+    const chave = chaveDaTelaDaPessoa(chaveDaPessoa)
+    if (chave && palcoDoFoco.telas.some((tela) => tela.chave === chave)) focar(chave)
+    mostrarChamada()
   }
 
   const avisos = (
@@ -491,6 +512,7 @@ export function Sala() {
             aoAlternarImersao={alternarImersao}
             volumes={volumes}
             interfaceVisivel={interfaceVisivel}
+            pilhaFixa={compartilhamento.ativo && !imersao}
             imersao={imersao}
             zoom={zoom}
             aoTentarDeNovo={telemetria.rearmarRecepcao}
@@ -591,6 +613,7 @@ export function Sala() {
           if (!celular) setVista('pagina')
         }}
         aoMostrarSalaAtual={mostrarChamada}
+        aoAssistirNaSalaAtual={assistirNaSalaAtual}
         aoAjustarSala={linkDaSala.link ? () => setAjustando(true) : undefined}
         vistaNoCelular={vista}
         imersao={imersao}

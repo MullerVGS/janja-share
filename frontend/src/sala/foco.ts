@@ -12,7 +12,7 @@ export interface EstadoDoFoco {
   chave: string | null
   /**
    * A pessoa pediu a grade ("Voltar à grade"): nenhum quadro em foco, nem a primeira Tela. Só
-   * clicar num quadro ou começar a própria Tela tira daqui.
+   * clicar num quadro ou começar a própria Tela sozinha no ar tira daqui.
    */
   grade?: boolean
 }
@@ -39,20 +39,22 @@ function existeNoPalco(palco: Palco, chave: string): boolean {
 }
 
 /**
- * A exceção da tela própria: começar a compartilhar põe você em destaque, mesmo por cima de
- * outra peça em foco. Vale nessa ordem — antes de qualquer outra regra de `palcoMudou` — porque
- * "eu comecei a compartilhar agora" é sempre mais forte do que "onde a pessoa estava olhando".
+ * A exceção da tela própria: começar a compartilhar põe você em destaque — mas só quando não há
+ * Tela de mais ninguém no ar. Com outra Tela no palco, a sua vai para a pilha e você continua
+ * vendo o que via (ADR 0025): a sua você já tem no próprio monitor, e quem está no ar tinha de
+ * caçar a dos outros. Sem outra Tela, ela vai ao foco por cima de tudo, até da grade, para você
+ * conferir o que está saindo.
  */
 function telaPropriaNova(palco: Palco, telasAntes: string[]): string | null {
+  if (palco.telas.some((peca) => !peca.proprio)) return null
   const nova = palco.telas.find((peca) => peca.proprio && !telasAntes.includes(peca.chave))
   return nova?.chave ?? null
 }
 
 /**
  * A tela que assume o destaque quando ninguém o ocupa. É `palco.telas[0]`, e essa ordem é a que
- * `montarPalco` produz: a **sua** tela primeiro, se você estiver compartilhando, e depois as dos
- * outros na ordem em que entraram na sala — não há carimbo de hora de quando cada tela subiu, e
- * inventar um pediria estado que este módulo não tem.
+ * `montarPalco` produz: as dos outros em ordem de chegada à Sala e a **sua** por último — ela só
+ * assume quando é a única.
  */
 function primeiraTela(palco: Palco): EstadoDoFoco | null {
   const primeira = palco.telas[0]

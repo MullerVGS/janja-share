@@ -61,13 +61,34 @@ describe('decidirFoco: tela nova não rouba o destaque', () => {
 })
 
 describe('decidirFoco: exceção da tela própria', () => {
-  it('a própria tela nova assume o palco mesmo com outra peça em destaque', () => {
+  it('a própria tela nova não tira a Tela de outra pessoa do destaque (ADR 0025)', () => {
     const estado: EstadoDoFoco = { chave: 'tela:a' }
     const propria = peca({ chave: 'tela:eu', proprio: true })
     const resultado = decidirFoco(estado, palco([peca({ chave: 'tela:a' }), propria]), {
       tipo: 'palcoMudou',
       telasAntes: ['tela:a'],
     })
+    expect(resultado).toEqual({ chave: 'tela:a' })
+  })
+
+  it('a própria tela nova não tira da grade quem pediu a grade, se há Tela de outra pessoa', () => {
+    const estado: EstadoDoFoco = { chave: null, grade: true }
+    const propria = peca({ chave: 'tela:eu', proprio: true })
+    const resultado = decidirFoco(estado, palco([peca({ chave: 'tela:a' }), propria]), {
+      tipo: 'palcoMudou',
+      telasAntes: ['tela:a'],
+    })
+    expect(resultado).toEqual(estado)
+  })
+
+  it('a própria tela nova, sozinha no ar, assume o palco mesmo com uma Pessoa em destaque', () => {
+    const estado: EstadoDoFoco = { chave: 'pessoa:a' }
+    const propria = peca({ chave: 'tela:eu', proprio: true })
+    const resultado = decidirFoco(
+      estado,
+      { telas: [propria], pessoas: [peca({ chave: 'pessoa:a', ehTela: false })] },
+      { tipo: 'palcoMudou', telasAntes: [] },
+    )
     expect(resultado).toEqual({ chave: 'tela:eu' })
   })
 

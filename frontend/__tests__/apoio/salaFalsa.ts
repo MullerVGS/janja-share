@@ -48,10 +48,17 @@ export function assinar(publicacao: PublicacaoFalsa): PublicacaoFalsa {
   return publicacao
 }
 
-export function participanteFalso(identity: string, name: string | undefined, publicacoes: PublicacaoFalsa[] = []) {
+export function participanteFalso(
+  identity: string,
+  name: string | undefined,
+  publicacoes: PublicacaoFalsa[] = [],
+  /** Hora da chegada à Sala, em ms; ausente é a de quem ainda não conectou. */
+  entrouEm?: number,
+) {
   return {
     identity,
     name,
+    joinedAt: entrouEm === undefined ? undefined : new Date(entrouEm),
     isSpeaking: false,
     getTrackPublication: (fonte: Track.Source) => publicacoes.find((publicacao) => publicacao.source === fonte),
     getTrackPublications: () => publicacoes,

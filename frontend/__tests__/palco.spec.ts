@@ -1,6 +1,7 @@
 import { ConnectionQuality, ConnectionState, Track } from 'livekit-client'
 import { describe, expect, it } from 'vitest'
 import {
+  chaveDaTelaDaPessoa,
   chavesDasTelasPublicadas,
   estadoDoQuadro,
   montarPalco,
@@ -26,6 +27,45 @@ describe('chavesDasTelasPublicadas', () => {
   it('quem não publica tela não entra na conta', () => {
     const eu = participanteFalso('ana-a1b2', 'Ana', [publicacaoFalsa(Track.Source.Camera)])
     expect(chavesDasTelasPublicadas(salaFalsa(eu))).toEqual([])
+  })
+})
+
+describe('montarPalco: a ordem', () => {
+  it('as Pessoas vêm em ordem de chegada, você incluído — todos veem a mesma ordem', () => {
+    const eu = participanteFalso('ana-a1b2', 'Ana', [], 3_000)
+    const cid = participanteFalso('cid-q1w2', 'Cid', [], 2_000)
+    const bia = participanteFalso('bia-x1y2', 'Bia', [], 1_000)
+
+    expect(montarPalco(salaFalsa(eu, [cid, bia])).pessoas.map((pessoa) => pessoa.nome)).toEqual(['Bia', 'Cid', 'Ana'])
+  })
+
+  it('quem ainda não tem hora de chegada vai para o fim', () => {
+    const eu = participanteFalso('ana-a1b2', 'Ana')
+    const bia = participanteFalso('bia-x1y2', 'Bia', [], 1_000)
+
+    expect(montarPalco(salaFalsa(eu, [bia])).pessoas.map((pessoa) => pessoa.nome)).toEqual(['Bia', 'Ana'])
+  })
+
+  it('as Telas dos outros vêm primeiro, em ordem de chegada, e a sua por último', () => {
+    const eu = participanteFalso('ana-a1b2', 'Ana', [publicacaoFalsa(Track.Source.ScreenShare)], 1_000)
+    const cid = participanteFalso('cid-q1w2', 'Cid', [publicacaoFalsa(Track.Source.ScreenShare)], 3_000)
+    const bia = participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.ScreenShare)], 2_000)
+
+    expect(montarPalco(salaFalsa(eu, [cid, bia])).telas.map((tela) => tela.chave)).toEqual([
+      'tela:bia-x1y2',
+      'tela:cid-q1w2',
+      'tela:ana-a1b2',
+    ])
+  })
+})
+
+describe('chaveDaTelaDaPessoa', () => {
+  it('troca a chave do quadro da Pessoa pela da Tela dela', () => {
+    expect(chaveDaTelaDaPessoa('pessoa:bia-x1y2')).toBe('tela:bia-x1y2')
+  })
+
+  it('chave que não é de Pessoa não vira Tela', () => {
+    expect(chaveDaTelaDaPessoa('Bia-0')).toBeNull()
   })
 })
 

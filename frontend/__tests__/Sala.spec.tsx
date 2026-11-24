@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lerPreferencias } from '../src/preferencias'
+import { esquecerPedidoParaAssistir, pedirParaAssistir } from '../src/salas/assistirAoEntrar'
 import { Sala } from '../src/telas/Sala/Sala'
 import { empacotar } from '../src/sala/chat'
 import { TOPICO_DO_CHAT } from '../src/sala/useChat'
@@ -257,14 +258,78 @@ describe('sala: o palco', () => {
     return minhaTela
   }
 
-  it('entrar põe a primeira tela no ar em destaque; quem sobra vai para as miniaturas', () => {
+  it('entrar com a sua e a de Bia no ar põe a de Bia em destaque; a sua vai para a pilha', () => {
     comDuasTelas()
     const { container } = montarSala()
 
-    // Compartilhar põe você no palco: é a exceção da tela própria que `decidirFoco` garante.
+    // A sua você já vê no próprio monitor: a primeira Tela é a dos outros (ADR 0025).
+    expect(palcoDe(container)).toHaveAttribute('data-modo', 'destaque')
+    expect(palcoDe(container)).toHaveTextContent('Tela de Bia')
+    expect(screen.getByRole('button', { name: 'Pôr a sua tela no palco' })).toBeInTheDocument()
+  })
+
+  it('começar a compartilhar com a Tela de Bia em destaque não tira Bia do palco', async () => {
+    const usuario = userEvent.setup()
+    const minhas: ReturnType<typeof publicacaoFalsa>[] = []
+    const eu = participanteFalso('ana-a1b2c3', 'Ana', minhas)
+    const bia = participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.ScreenShare)])
+    falso.sala = salaFalsa(eu, [bia])
+    const { container } = montarSala()
+    expect(palcoDe(container)).toHaveTextContent('Tela de Bia')
+
+    minhas.push(publicacaoFalsa(Track.Source.ScreenShare))
+    await usuario.click(screen.getByRole('button', { name: 'mexer no palco' }))
+
+    expect(palcoDe(container)).toHaveTextContent('Tela de Bia')
+    expect(screen.getByRole('button', { name: 'Pôr a sua tela no palco' })).toBeInTheDocument()
+  })
+
+  function comBiaECid() {
+    const eu = participanteFalso('ana-a1b2c3', 'Ana', [], 3_000)
+    const bia = participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.ScreenShare)], 1_000)
+    const cid = participanteFalso('cid-q1w2', 'Cid', [publicacaoFalsa(Track.Source.ScreenShare)], 2_000)
+    falso.sala = salaFalsa(eu, [cid, bia])
+  }
+
+  it('clicar em quem está ao vivo na coluna põe a Tela dessa Pessoa no palco', async () => {
+    const usuario = userEvent.setup()
+    comBiaECid()
+    const { container } = montarSala()
+    expect(palcoDe(container)).toHaveTextContent('Tela de Bia')
+
+    await usuario.click(screen.getByRole('button', { name: 'Assistir a tela de Cid' }))
+
+    expect(palcoDe(container)).toHaveTextContent('Tela de Cid')
+  })
+
+  it('quem chega pelo "Ao vivo" de outra Sala já assiste a Tela pedida', () => {
+    comBiaECid()
+    pedirParaAssistir('share', 'Cid')
+    const { container } = montarSala()
+
+    expect(palcoDe(container)).toHaveTextContent('Tela de Cid')
+    esquecerPedidoParaAssistir()
+  })
+
+  it('a sua linha na coluna não é botão de assistir', () => {
+    comDuasTelas()
+    montarSala()
+
+    expect(screen.queryByRole('button', { name: 'Assistir a tela de Ana' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Assistir a tela de Bia' })).toBeInTheDocument()
+  })
+
+  it('começar a compartilhar sozinho põe a sua Tela em destaque, para conferir o que sai', async () => {
+    const usuario = userEvent.setup()
+    const minhas: ReturnType<typeof publicacaoFalsa>[] = []
+    falso.sala = salaFalsa(participanteFalso('ana-a1b2c3', 'Ana', minhas), [participanteFalso('bia-x1y2', 'Bia')])
+    const { container } = montarSala()
+
+    minhas.push(publicacaoFalsa(Track.Source.ScreenShare))
+    await usuario.click(screen.getByRole('button', { name: 'mexer no palco' }))
+
     expect(palcoDe(container)).toHaveAttribute('data-modo', 'destaque')
     expect(palcoDe(container)).toHaveTextContent('Sua tela')
-    expect(screen.getByRole('button', { name: 'Pôr a tela de Bia no palco' })).toBeInTheDocument()
   })
 
   it('sem Tela no ar, a chamada é a grade de quem está na sala', () => {
@@ -330,17 +395,17 @@ describe('sala: o palco', () => {
     const usuario = userEvent.setup()
     comDuasTelas()
     const { container } = montarSala()
-    expect(screen.getByRole('button', { name: 'Pôr a tela de Bia no palco' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pôr a sua tela no palco' })).toBeInTheDocument()
 
     await usuario.click(container.querySelector('[data-imagem]') as HTMLElement)
 
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Pôr a tela de Bia no palco' })).not.toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: 'Pôr a sua tela no palco' })).not.toBeInTheDocument(),
     )
     expect(container.querySelector('[data-vista]')).toHaveAttribute('data-imersao')
     // A moldura apaga na hora, etiqueta do quadro inclusive — e a imagem, que é o ponto da
     // imersão, continua lá.
-    expect(palcoDe(container)).not.toHaveTextContent('Sua tela')
+    expect(palcoDe(container)).not.toHaveTextContent('Tela de Bia')
     expect(container.querySelector('[data-imagem]')).toBeInTheDocument()
   })
 
@@ -398,18 +463,18 @@ describe('sala: o palco', () => {
     const usuario = userEvent.setup()
     comDuasTelas()
     const { container } = montarSala()
-    expect(palcoDe(container)).toHaveTextContent('Sua tela')
-
-    await usuario.click(screen.getByRole('button', { name: 'Pôr a tela de Bia no palco' }))
-
     expect(palcoDe(container)).toHaveTextContent('Tela de Bia')
+
+    await usuario.click(screen.getByRole('button', { name: 'Pôr a sua tela no palco' }))
+
+    expect(palcoDe(container)).toHaveTextContent('Sua tela')
   })
 
   it('mutar e desmutar a própria tela não arranca o destaque de quem escolheu assistir outra', async () => {
     const usuario = userEvent.setup()
     const minhaTela = comDuasTelas()
     const { container } = montarSala()
-
+    await usuario.click(screen.getByRole('button', { name: 'Pôr a sua tela no palco' }))
     await usuario.click(screen.getByRole('button', { name: 'Pôr a tela de Bia no palco' }))
     expect(palcoDe(container)).toHaveTextContent('Tela de Bia')
 
@@ -474,7 +539,7 @@ describe('sala: a interface que se esconde', () => {
     const { container } = montarSala()
 
     fireEvent.keyDown(document, { key: 'Tab' })
-    const miniatura = screen.getByRole('button', { name: 'Pôr a tela de Bia no palco' })
+    const miniatura = screen.getByRole('button', { name: 'Pôr a sua tela no palco' })
     act(() => miniatura.focus())
 
     act(() => vi.advanceTimersByTime(10_000))
@@ -515,6 +580,8 @@ describe('sala: sem credenciais para o slug', () => {
     const entrada = chamadas.find((chamada) => chamada.caminho === '/api/salas/privada/entrar')
     expect(entrada?.corpo).toEqual({ seuNome: 'Ana' })
     expect(lerPreferencias().nome).toBe('Ana')
+    // O painel da pessoa mostra o nome que acabou de ser dado, e não o "Sem nome" de antes.
+    expect(screen.queryByText('Sem nome')).not.toBeInTheDocument()
   })
 
   it('fechar durante a requisição ignora a resposta tardia e não guarda a sessão', async () => {

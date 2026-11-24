@@ -4,6 +4,7 @@ import { Route, Routes, useParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SalaNaLista } from '../src/api/salas'
 import { gravarPreferencias, lerPreferencias } from '../src/preferencias'
+import { esquecerPedidoParaAssistir, pedidoParaAssistir } from '../src/salas/assistirAoEntrar'
 import { useSessao } from '../src/sessao/sessao'
 import { Inicio } from '../src/telas/Inicio/Inicio'
 import { montar } from './apoio/montar'
@@ -96,6 +97,27 @@ describe('início: a coluna das salas no ar', () => {
     expect(within(bia).queryByRole('img', { name: 'microfone fechado' })).not.toBeInTheDocument()
     expect(within(caio).queryByText('Ao vivo')).not.toBeInTheDocument()
     expect(within(caio).getByRole('img', { name: 'microfone fechado' })).toBeInTheDocument()
+  })
+
+  it('clicar em quem está ao vivo entra na Sala com o pedido de assistir a Tela daquela Pessoa', async () => {
+    prepararNome()
+    servir({ 'GET /api/salas': { corpo: SALAS } })
+    const usuario = userEvent.setup()
+    montarInicio()
+
+    await usuario.click(await screen.findByRole('button', { name: 'Assistir a tela de Bia' }))
+
+    expect(await screen.findByText(/entrou em jogatina/)).toBeInTheDocument()
+    expect(pedidoParaAssistir('jogatina')).toBe('Bia')
+    esquecerPedidoParaAssistir()
+  })
+
+  it('quem não está ao vivo não é botão de assistir', async () => {
+    servir({ 'GET /api/salas': { corpo: SALAS } })
+    montarInicio()
+
+    await screen.findByText('Jogatina')
+    expect(screen.queryByRole('button', { name: 'Assistir a tela de Caio' })).not.toBeInTheDocument()
   })
 
   it('um servidor que só manda os nomes ainda desenha as pessoas, sem selo e mudas', async () => {

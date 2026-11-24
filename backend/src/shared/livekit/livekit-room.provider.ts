@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { randomBytes } from 'node:crypto'
-import { RoomServiceClient, TrackSource } from 'livekit-server-sdk'
+import { RoomServiceClient, TrackSource, type ParticipantInfo } from 'livekit-server-sdk'
 import { SfuIndisponivel } from '../erros'
 import { env } from '../env'
 
@@ -20,6 +20,11 @@ export interface MetadataDaSala {
    * antes da troca de nome chega à Sala renomeada, em vez de recriar a antiga.
    */
   anteriores?: string[]
+}
+
+/** Quando a Pessoa entrou, em ms; `joinedAtMs` falta em SFU antigo, e aí vale o segundo. */
+function entrouEm(p: ParticipantInfo): number {
+  return p.joinedAtMs ? Number(p.joinedAtMs) : Number(p.joinedAt) * 1000
 }
 
 export interface ParticipanteSala {
@@ -98,12 +103,17 @@ export class LivekitRoomProvider {
     } catch {
       throw new SfuIndisponivel()
     }
-    return lista.map((p) => ({
-      identidade: p.identity,
-      nome: p.name,
-      publicandoTela: p.tracks.some((t) => t.source === TrackSource.SCREEN_SHARE),
-      microfoneAberto: p.tracks.some((t) => t.source === TrackSource.MICROPHONE && !t.muted),
-    }))
+    // O SFU devolve as Pessoas em ordem de mapa, que muda de uma leitura para outra: sem
+    // ordenar, a coluna de salas trocava a ordem a cada volta do saguão. A ordem é a da chegada,
+    // a mesma que o front usa dentro da Sala; a identidade desempata quem chegou no mesmo ms.
+    return [...lista]
+      .sort((a, b) => entrouEm(a) - entrouEm(b) || a.identity.localeCompare(b.identity))
+      .map((p) => ({
+        identidade: p.identity,
+        nome: p.name,
+        publicandoTela: p.tracks.some((t) => t.source === TrackSource.SCREEN_SHARE),
+        microfoneAberto: p.tracks.some((t) => t.source === TrackSource.MICROPHONE && !t.muted),
+      }))
   }
 
   /**
