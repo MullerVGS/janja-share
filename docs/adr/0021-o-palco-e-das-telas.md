@@ -23,3 +23,5 @@ Revisa o ADR 0016 na presença como quadro durante um Compartilhamento e na faix
 ## Revisão
 
 O ADR 0023 devolve a câmera: com Tela no ar, quem abriu a câmera também é quadro, depois das Telas, na pilha.
+
+O ADR 0025 revisa a exceção da Tela própria (ela só vai ao foco se for a única no ar) e mantém a pilha à mostra enquanto você está no ar.

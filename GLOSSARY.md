@@ -30,6 +30,6 @@ O janja-share permite compartilhar tela em salas que a turma reabre pelo mesmo l
 
 **Quadro** — o espaço do Palco ocupado por uma Tela ou por uma Pessoa (a câmera dela, se aberta, ou o avatar). Com Tela no ar, a Pessoa só é Quadro se abriu a câmera. A câmera não é Compartilhamento: só abre quando a Pessoa pede, e é aí que o navegador pede a permissão.
 
-**Grade** e **foco** — os dois jeitos do Palco: na grade, todos os Quadros do mesmo tamanho; em foco, um Quadro com o Palco inteiro e os outros na **pilha**, pequenos, no canto de cima, que some com o ponteiro parado. Voltar à grade é uma escolha que fica até o próximo clique num Quadro ou até a própria Tela entrar no ar.
+**Grade** e **foco** — os dois jeitos do Palco: na grade, todos os Quadros do mesmo tamanho; em foco, um Quadro com o Palco inteiro e os outros na **pilha**, pequenos, no canto de cima, que some com o ponteiro parado (menos enquanto você está no ar). Voltar à grade é uma escolha que fica até o próximo clique num Quadro ou até a própria Tela entrar no ar sozinha. Com Tela de outra Pessoa no ar, a sua vai para a pilha.
 
-**Casca** — a moldura comum ao saguão e à Sala: barra de título, **trilho** (o saguão e Suas salas), **coluna de salas** (as Salas no ar com quem está dentro) e os painéis de voz e da pessoa no rodapé.
+**Casca** — a moldura comum ao saguão e à Sala: barra de título, **trilho** (o saguão e Suas salas), **coluna de salas** (as Salas no ar com quem está dentro, em ordem de chegada; clicar em quem está ao vivo assiste a Tela dessa Pessoa) e os painéis de voz e da pessoa no rodapé.
