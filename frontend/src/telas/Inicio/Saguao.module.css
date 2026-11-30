@@ -77,3 +77,102 @@
   font-size: var(--texto-xs);
   text-align: center;
 }
+
+/*
+ * Natal (src/estacao.ts): o gorro na marca das boas-vindas e uma neve fina atrás do saguão. A
+ * neve são duas camadas de pontos que descem por transform — o compositor anda com elas sem
+ * pintar de novo — e ela só existe fora de uma Sala: com chamada conectada o saguão fica quieto.
+ */
+:global(:root[data-estacao='natal']) .marca {
+  position: relative;
+}
+
+:global(:root[data-estacao='natal']) .marca::before,
+:global(:root[data-estacao='natal']) .marca::after {
+  content: '';
+  position: absolute;
+  top: -15px;
+  right: -16px;
+  width: 48px;
+  height: 40px;
+  pointer-events: none;
+  transform: rotate(14deg);
+  -webkit-mask: var(--natal-gorro-copa) center / contain no-repeat;
+  mask: var(--natal-gorro-copa) center / contain no-repeat;
+  background: var(--natal-vermelho);
+}
+
+:global(:root[data-estacao='natal']) .marca::after {
+  -webkit-mask-image: var(--natal-gorro-pelo-forma);
+  mask-image: var(--natal-gorro-pelo-forma);
+  background: var(--natal-gorro-pelo);
+}
+
+:global(:root[data-estacao='natal']) .saguao {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+:global(:root[data-estacao='natal']) .saguao::before,
+:global(:root[data-estacao='natal']) .saguao::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+}
+
+:global(:root[data-estacao='natal']) .saguao::before {
+  top: -240px;
+  bottom: 0;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(circle 1.2px at 22px 30px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1px at 140px 74px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1.4px at 78px 150px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1px at 196px 196px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1.2px at 210px 112px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1px at 47px 211px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1.3px at 113px 9px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1px at 171px 141px, var(--natal-neve) 70%, transparent);
+  background-size: 250px 240px;
+  animation: natalNevar 22s linear infinite;
+  --queda: 240px;
+}
+
+:global(:root[data-estacao='natal']) .saguao::after {
+  top: -360px;
+  bottom: 0;
+  opacity: 0.4;
+  background-image:
+    radial-gradient(circle 2px at 60px 90px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1.6px at 250px 20px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 2.2px at 310px 260px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1.8px at 150px 300px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 1.6px at 337px 141px, var(--natal-neve) 70%, transparent),
+    radial-gradient(circle 2px at 11px 233px, var(--natal-neve) 70%, transparent);
+  background-size: 371px 360px;
+  animation: natalNevar 26s linear infinite;
+  --queda: 360px;
+}
+
+:global([data-em-sala]) .saguao::before,
+:global([data-em-sala]) .saguao::after {
+  display: none;
+}
+
+@keyframes natalNevar {
+  to {
+    transform: translateY(var(--queda));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-estacao='natal']) .saguao::before,
+  :global(:root[data-estacao='natal']) .saguao::after {
+    animation: none !important;
+  }
+}

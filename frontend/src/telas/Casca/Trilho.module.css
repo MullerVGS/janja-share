@@ -96,3 +96,29 @@
   border-radius: 1px;
   background: var(--linha);
 }
+
+/* Natal (src/estacao.ts): o gorro no ícone do saguão, parado e sem pegar clique. */
+:global(:root[data-estacao='natal']) .icone[data-saguao] {
+  position: relative;
+}
+
+:global(:root[data-estacao='natal']) .icone[data-saguao]::before,
+:global(:root[data-estacao='natal']) .icone[data-saguao]::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -8px;
+  width: 24px;
+  height: 20px;
+  pointer-events: none;
+  transform: rotate(14deg);
+  -webkit-mask: var(--natal-gorro-copa) center / contain no-repeat;
+  mask: var(--natal-gorro-copa) center / contain no-repeat;
+  background: var(--natal-vermelho);
+}
+
+:global(:root[data-estacao='natal']) .icone[data-saguao]::after {
+  -webkit-mask-image: var(--natal-gorro-pelo-forma);
+  mask-image: var(--natal-gorro-pelo-forma);
+  background: var(--natal-gorro-pelo);
+}

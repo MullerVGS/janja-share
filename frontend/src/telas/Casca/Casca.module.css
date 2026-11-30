@@ -137,3 +137,92 @@
     grid-template-rows: minmax(0, 1fr);
   }
 }
+
+/*
+ * Natal (src/estacao.ts): um varal de luzinhas na barra de título. O fio é o fundo da barra (um
+ * arco por lâmpada) e as lâmpadas são duas camadas que piscam alternadas, só na opacidade — o
+ * compositor faz sozinho, sem pintar de novo. Perto do título elas somem para não brigar com o
+ * texto. Numa Sala o varal fica aceso e parado; na imersão a barra sai com tudo.
+ */
+:global(:root[data-estacao='natal']) .barraDeTitulo {
+  position: relative;
+  background: radial-gradient(
+      circle at 12px -40px,
+      transparent 45px,
+      var(--natal-fio) 45px,
+      var(--natal-fio) 46px,
+      transparent 46.5px
+    )
+    0 0 / 24px 14px repeat-x;
+}
+
+:global(:root[data-estacao='natal']) .barraDeTitulo::before,
+:global(:root[data-estacao='natal']) .barraDeTitulo::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  pointer-events: none;
+  background-size: 96px 14px;
+  background-repeat: repeat-x;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 calc(50% - 150px),
+    transparent calc(50% - 100px),
+    transparent calc(50% + 100px),
+    #000 calc(50% + 150px)
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(50% - 150px),
+    transparent calc(50% - 100px),
+    transparent calc(50% + 100px),
+    #000 calc(50% + 150px)
+  );
+}
+
+:global(:root[data-estacao='natal']) .barraDeTitulo::before {
+  background-image:
+    radial-gradient(ellipse 2.4px 3.2px at 12px 8.6px, var(--natal-vermelho) 80%, transparent),
+    radial-gradient(circle 7px at 12px 8.6px, color-mix(in srgb, var(--natal-vermelho) 28%, transparent), transparent),
+    radial-gradient(ellipse 2.4px 3.2px at 60px 8.6px, var(--natal-dourado) 80%, transparent),
+    radial-gradient(circle 7px at 60px 8.6px, color-mix(in srgb, var(--natal-dourado) 28%, transparent), transparent);
+}
+
+:global(:root[data-estacao='natal']) .barraDeTitulo::after {
+  background-image:
+    radial-gradient(ellipse 2.4px 3.2px at 36px 8.6px, var(--natal-verde) 80%, transparent),
+    radial-gradient(circle 7px at 36px 8.6px, color-mix(in srgb, var(--natal-verde) 28%, transparent), transparent),
+    radial-gradient(ellipse 2.4px 3.2px at 84px 8.6px, var(--acao) 80%, transparent),
+    radial-gradient(circle 7px at 84px 8.6px, color-mix(in srgb, var(--acao) 28%, transparent), transparent);
+}
+
+/* Fora de uma Sala as luzes piscam; dentro, nada se mexe perto da chamada. */
+:global(:root[data-estacao='natal']) .casca:not([data-em-sala]) .barraDeTitulo::before {
+  animation: natalPiscar 2.4s ease-in-out infinite alternate;
+}
+
+:global(:root[data-estacao='natal']) .casca:not([data-em-sala]) .barraDeTitulo::after {
+  animation: natalPiscar 2.4s ease-in-out infinite alternate-reverse;
+}
+
+:global(:root[data-estacao='natal']) .lugar {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes natalPiscar {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-estacao='natal']) .barraDeTitulo::before,
+  :global(:root[data-estacao='natal']) .barraDeTitulo::after {
+    animation: none !important;
+  }
+}

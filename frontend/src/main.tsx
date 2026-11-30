@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { marcarEstacao } from './estacao'
 import { instalarTemporizadoresForaDaPagina } from './sala/temporizadores'
 import { restaurarEnderecoMascarado } from './salas/mascara'
 import './estilos/global.css'
@@ -10,6 +11,7 @@ import './estilos/global.css'
 instalarTemporizadoresForaDaPagina()
 // A aba que recarregou com o endereço da Sala privada escondido volta ao verdadeiro.
 restaurarEnderecoMascarado()
+marcarEstacao()
 
 const raiz = document.getElementById('raiz')
 if (!raiz) throw new Error('elemento #raiz não encontrado no index.html')

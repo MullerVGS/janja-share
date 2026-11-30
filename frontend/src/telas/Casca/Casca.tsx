@@ -109,7 +109,13 @@ export function Casca({
   const titulo = noSaguao || !salaAtual ? 'janja-share' : salaAtual.nome
 
   return (
-    <div ref={casca} className={estilos.casca} data-vista={vistaNoCelular} data-imersao={imersao || undefined}>
+    <div
+      ref={casca}
+      className={estilos.casca}
+      data-vista={vistaNoCelular}
+      data-imersao={imersao || undefined}
+      data-em-sala={salaAtual ? '' : undefined}
+    >
       <header className={estilos.barraDeTitulo}>
         <span className={estilos.lugar}>
           {noSaguao || !salaAtual ? <IconeMarca tamanho={16} /> : <IconeSalaDeVoz tamanho={16} />}
