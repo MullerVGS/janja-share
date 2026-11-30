@@ -108,6 +108,7 @@
   --natal-fio: rgba(151, 151, 159, 0.3);
   --natal-neve: rgba(239, 239, 241, 0.5);
   --natal-gorro-pelo: #fbfbfb;
+  --natal-soquete: #4a4b53;
   /* O gorro em duas máscaras do mesmo quadro de 24×20: a copa vermelha e o pelo branco (a barra e o
      pompom). Máscara, e não imagem, para a cor continuar vindo dos papéis acima. */
   --natal-gorro-copa: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M4.5 13.5C5 7 9.5 2.5 15.5 2.5c3.2 0 5.6 2.3 5.9 6.8-1.6-1.9-3.6-2.3-5.2-1.3-2 1.3-2.7 3.3-2.7 5.5z'/%3E%3C/svg%3E");

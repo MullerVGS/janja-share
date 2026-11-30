@@ -176,3 +176,69 @@
     animation: none !important;
   }
 }
+
+/*
+ * O varal grande do saguão, pendurado na borda de baixo do cabeçalho: um arco de fio a cada
+ * 64 px, duas lâmpadas de soquete por arco. O fio e metade das lâmpadas ficam no ::before,
+ * parados; a outra metade, no ::after, pisca só na opacidade. Por cima da rolagem e sem pegar
+ * clique; com chamada conectada, para de piscar.
+ */
+:global(:root[data-estacao='natal']) .cabecalho {
+  position: relative;
+}
+
+:global(:root[data-estacao='natal']) .cabecalho::before,
+:global(:root[data-estacao='natal']) .cabecalho::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 1;
+  height: 26px;
+  pointer-events: none;
+  background-size: 128px 26px;
+  background-repeat: repeat-x;
+}
+
+:global(:root[data-estacao='natal']) .cabecalho::before {
+  background-image:
+    radial-gradient(ellipse 1.8px 2.2px at 48px 9.6px, var(--natal-soquete) 90%, transparent),
+    radial-gradient(ellipse 3.4px 4.8px at 48px 16px, var(--natal-verde) 82%, transparent),
+    radial-gradient(circle 11px at 48px 16px, color-mix(in srgb, var(--natal-verde) 24%, transparent), transparent),
+    radial-gradient(ellipse 1.8px 2.2px at 112px 9.6px, var(--natal-soquete) 90%, transparent),
+    radial-gradient(ellipse 3.4px 4.8px at 112px 16px, var(--acao) 82%, transparent),
+    radial-gradient(circle 11px at 112px 16px, color-mix(in srgb, var(--acao) 24%, transparent), transparent),
+    radial-gradient(ellipse 1.8px 2.2px at 16px 9.6px, var(--natal-soquete) 90%, transparent),
+    radial-gradient(ellipse 1.8px 2.2px at 80px 9.6px, var(--natal-soquete) 90%, transparent),
+    radial-gradient(circle at 32px -59px, transparent 68px, var(--natal-fio) 68px, var(--natal-fio) 69.2px, transparent 69.7px),
+    radial-gradient(circle at 96px -59px, transparent 68px, var(--natal-fio) 68px, var(--natal-fio) 69.2px, transparent 69.7px);
+}
+
+:global(:root[data-estacao='natal']) .cabecalho::after {
+  background-image:
+    radial-gradient(ellipse 3.4px 4.8px at 16px 16px, var(--natal-vermelho) 82%, transparent),
+    radial-gradient(circle 11px at 16px 16px, color-mix(in srgb, var(--natal-vermelho) 24%, transparent), transparent),
+    radial-gradient(ellipse 3.4px 4.8px at 80px 16px, var(--natal-dourado) 82%, transparent),
+    radial-gradient(circle 11px at 80px 16px, color-mix(in srgb, var(--natal-dourado) 24%, transparent), transparent);
+  animation: natalPiscarGrande 2.8s ease-in-out infinite alternate;
+}
+
+:global(:root[data-estacao='natal']) :global([data-em-sala]) .cabecalho::after {
+  animation: none;
+}
+
+@keyframes natalPiscarGrande {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root[data-estacao='natal']) .cabecalho::after {
+    animation: none !important;
+  }
+}

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { estacaoDe, marcarEstacao } from '../src/estacao'
 
 describe('estacaoDe', () => {
-  it('o Natal vai de 1º de dezembro ao Dia de Reis', () => {
-    expect(estacaoDe(new Date(2026, 10, 30, 23, 59))).toBeNull()
-    expect(estacaoDe(new Date(2026, 11, 1, 0, 0))).toBe('natal')
+  it('o Natal vai de 30 de novembro ao Dia de Reis', () => {
+    expect(estacaoDe(new Date(2026, 10, 29, 23, 59))).toBeNull()
+    expect(estacaoDe(new Date(2026, 10, 30, 0, 0))).toBe('natal')
+    expect(estacaoDe(new Date(2026, 11, 1))).toBe('natal')
     expect(estacaoDe(new Date(2026, 11, 31))).toBe('natal')
     expect(estacaoDe(new Date(2027, 0, 6, 23, 59))).toBe('natal')
     expect(estacaoDe(new Date(2027, 0, 7))).toBeNull()
