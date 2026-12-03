@@ -167,6 +167,19 @@ describe('useSala', () => {
       expect(conexoes).toHaveLength(1)
     })
 
+    it('removida pelo dono (ADR 0026): não religa, e diz que foi tirada', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+      const credenciais = credenciaisFalsas(Date.now() + 60_000)
+      const { result } = renderHook(() => useSala(credenciais))
+
+      derrubar(DisconnectReason.PARTICIPANT_REMOVED)
+      await act(() => vi.advanceTimersByTimeAsync(60_000))
+
+      expect(result.current.removida).toBe(true)
+      expect(result.current.queda).toBeNull()
+      expect(conexoes).toHaveLength(1)
+    })
+
     it('recusa do servidor (sessão vencida) para de insistir e vira erro', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
       const credenciais = credenciaisFalsas(Date.now() + 60_000)

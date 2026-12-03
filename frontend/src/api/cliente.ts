@@ -36,6 +36,10 @@ const FRASES: Record<string, string> = {
   sala_existe: 'Já existe uma sala com esse nome — entre nela ou escolha outro.',
   sala_nao_existe: 'Este link não abre sala nenhuma.',
   fora_da_sala: 'Só quem está na sala pode mudar o nome dela.',
+  nao_e_dono: 'Só quem criou a sala pode tirar alguém dela.',
+  pessoa_nao_esta: 'Essa pessoa já saiu da sala.',
+  sem_previa: 'A prévia é só de quem está no ar numa sala pública.',
+  previa_invalida: 'A foto da prévia não foi aceita.',
   muitas_guardadas: 'Tem sala guardada demais agora. Marque "Apagar quando todos saírem" ou tente mais tarde.',
   sala_cheia: 'A sala está cheia.',
   muitas_salas: 'Tem sala demais no ar agora. Tente daqui a pouco.',
@@ -93,7 +97,7 @@ export async function pedir<T>(caminho: string, init?: RequestInit): Promise<T> 
 
 export function enviarJson<T>(
   caminho: string,
-  metodo: 'POST' | 'PATCH' | 'DELETE',
+  metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   corpo?: unknown,
   cabecalhos: Record<string, string> = {},
 ): Promise<T> {

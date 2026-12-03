@@ -1,14 +1,19 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Query, Req } from '@nestjs/common'
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Patch, Post, Put, Query, Req } from '@nestjs/common'
 import { Request } from 'express'
 import { ipDoPedido } from '../../shared/ip'
 import { slugDaSala } from '../../shared/slug'
 import { AjustarSalaDto } from '../dto/ajustar-sala.dto'
 import { CriarSalaDto } from '../dto/criar-sala.dto'
 import { EntrarSalaDto } from '../dto/entrar-sala.dto'
+import { EnviarPreviaDto } from '../dto/enviar-previa.dto'
+import { RemoverDaSalaDto } from '../dto/remover-da-sala.dto'
+import { tokenDoCabecalho } from '../presenca'
 import { AjustarSalaUseCase } from '../useCases/ajustarSala/AjustarSalaUseCase'
 import { CriarSalaUseCase } from '../useCases/criarSala/CriarSalaUseCase'
 import { EntrarNaSalaUseCase } from '../useCases/entrarNaSala/EntrarNaSalaUseCase'
+import { EnviarPreviaUseCase } from '../useCases/enviarPrevia/EnviarPreviaUseCase'
 import { ListarSalasUseCase } from '../useCases/listarSalas/ListarSalasUseCase'
+import { RemoverDaSalaUseCase } from '../useCases/removerDaSala/RemoverDaSalaUseCase'
 import { SugerirNomeDeSalaUseCase } from '../useCases/sugerirNomeDeSala/SugerirNomeDeSalaUseCase'
 
 @Controller('salas')
@@ -19,6 +24,8 @@ export class SalasController {
     private readonly criar: CriarSalaUseCase,
     private readonly entrar: EntrarNaSalaUseCase,
     private readonly ajustar: AjustarSalaUseCase,
+    private readonly remover: RemoverDaSalaUseCase,
+    private readonly enviarPrevia: EnviarPreviaUseCase,
   ) {}
 
   @Get()
@@ -56,6 +63,7 @@ export class SalasController {
       slug: slugDaSala(slugBruto),
       seuNome: dto.seuNome,
       nomeDaSala: dto.nomeDaSala,
+      chaveDeDono: dto.chaveDeDono,
       ip: ipDoPedido(req),
     })
   }
@@ -69,12 +77,46 @@ export class SalasController {
     @Headers('authorization') autorizacao: string | undefined,
     @Req() req: Request,
   ) {
-    const token = autorizacao?.startsWith('Bearer ') ? autorizacao.slice('Bearer '.length).trim() : null
     return this.ajustar.execute({
       slug: slugDaSala(slugBruto),
-      token,
+      token: tokenDoCabecalho(autorizacao),
       nome: dto.nome,
       privada: dto.privada,
+      ip: ipDoPedido(req),
+    })
+  }
+
+  // O dono tira alguém da Sala (ADR 0026). O token do LiveKit vai no Authorization, como no PATCH:
+  // ele prova a presença, e o atributo de dono dentro dele, o direito de remover.
+  @Post(':slug/remover')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removerDaSala(
+    @Param('slug') slugBruto: string,
+    @Body() dto: RemoverDaSalaDto,
+    @Headers('authorization') autorizacao: string | undefined,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.remover.execute({
+      slug: slugDaSala(slugBruto),
+      token: tokenDoCabecalho(autorizacao),
+      identidade: dto.identidade,
+      ip: ipDoPedido(req),
+    })
+  }
+
+  // A foto da própria Tela, de quem está no ar numa Sala pública (ADR 0026).
+  @Put(':slug/previa')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async enviarPreviaDaTela(
+    @Param('slug') slugBruto: string,
+    @Body() dto: EnviarPreviaDto,
+    @Headers('authorization') autorizacao: string | undefined,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.enviarPrevia.execute({
+      slug: slugDaSala(slugBruto),
+      token: tokenDoCabecalho(autorizacao),
+      imagem: dto.imagem,
       ip: ipDoPedido(req),
     })
   }

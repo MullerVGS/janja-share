@@ -29,6 +29,7 @@ import { useAquecido } from '../../sala/useAquecido'
 import { useFalandoMudo } from '../../sala/useFalandoMudo'
 import { useMedia } from '../../sala/useMedia'
 import { fraseDaFalhaDoMicrofone, useMicrofone } from '../../sala/useMicrofone'
+import { usePreviaDaTela } from '../../sala/previaDaTela'
 import { useSala } from '../../sala/useSala'
 import { useSonsDaSala } from '../../sala/useSonsDaSala'
 import { useVolumes, type ControleDeVolumes } from '../../sala/useVolumes'
@@ -47,9 +48,11 @@ import { Aviso } from '../../ui/Aviso'
 import { Botao } from '../../ui/Botao'
 import { Dialogo } from '../../ui/Dialogo'
 import { Casca } from '../Casca/Casca'
+import { ProvedorDoMenuDaPessoa } from '../Casca/MenuDaPessoa'
 import { PainelDaPessoa } from '../Casca/PainelDaPessoa'
 import { PainelDeVoz } from '../Casca/PainelDeVoz'
 import type { SalaAtual } from '../Casca/tipos'
+import { Inicio } from '../Inicio/Inicio'
 import { Saguao } from '../Inicio/Saguao'
 import { CabecalhoDaChamada } from './CabecalhoDaChamada'
 import { Chat } from './Chat'
@@ -107,7 +110,7 @@ export function Sala() {
   }
   const { credenciais } = entrada
   const navegar = useNavigate()
-  const { sala, conexao, erro, queda, versao, audioLiberado, liberarAudio } = useSala(credenciais)
+  const { sala, conexao, erro, queda, removida, versao, audioLiberado, liberarAudio } = useSala(credenciais)
   const linkDaSala = useLinkDaSala(sala, credenciais)
   const [ajustando, setAjustando] = useState(false)
   const [convidando, setConvidando] = useState(false)
@@ -129,6 +132,7 @@ export function Sala() {
   const [larguraDaGaveta, setLarguraDaGaveta] = useState(preferencias.larguraDaLateral)
   const [lidasNoChat, setLidasNoChat] = useState(0)
   const [erroDeDispositivo, setErroDeDispositivo] = useState<string | null>(null)
+  const [erroDoDono, setErroDoDono] = useState<string | null>(null)
   const [foco, setFoco] = useState<EstadoDoFoco>(FOCO_INICIAL)
   const [imersao, setImersao] = useState(false)
   const [pagina, setPagina] = useState<'chamada' | 'saguao'>('chamada')
@@ -332,6 +336,19 @@ export function Sala() {
   const nomeDaSala = linkDaSala.link?.nomeDaSala ?? credenciais?.nomeDaSala ?? ''
   const fixa = linkDaSala.link?.fixa ?? false
   const privada = linkDaSala.link?.privada ?? credenciais?.privada === true
+  const slugAtual = linkDaSala.link?.slug ?? slug
+
+  // Removida pelo dono (ADR 0026): a credencial desta aba não serve mais para voltar pelo F5; a
+  // volta é pelo link, que passa pela entrada de novo.
+  useEffect(() => {
+    if (removida) encerrar(slug)
+  }, [removida, encerrar, slug])
+
+  usePreviaDaTela(sala, {
+    ativa: conectada && compartilhamento.ativo && !privada,
+    slug: slugAtual,
+    token: credenciais?.token ?? '',
+  })
 
   // — polimento (ticket 04) —
   useTituloDaAba({ nomeDaSala: credenciais ? nomeDaSala : null, aoVivo: compartilhamento.ativo, naoLidas: naoLidasNoChat })
@@ -393,13 +410,14 @@ export function Sala() {
 
   const salaAtual: SalaAtual | null = credenciais
     ? {
-        slug: linkDaSala.link?.slug ?? slug,
+        slug: slugAtual,
         nome: nomeDaSala,
         privada,
         fixa,
         aMostra: pagina === 'chamada',
         pessoas: palco.pessoas.map((pessoa) => ({
           chave: pessoa.chave,
+          identidade: pessoa.identidade,
           nome: pessoa.nome,
           aoVivo: palco.telas.some((tela) => tela.identidade === pessoa.identidade),
           microfoneAberto: pessoa.microfoneLigado,
@@ -439,6 +457,25 @@ export function Sala() {
     )
   }
 
+  if (removida) {
+    return (
+      <>
+        <Inicio />
+        <Dialogo aberto titulo="Você saiu da sala" aoFechar={sair}>
+          <p className={estilos.textoDoDialogo}>
+            Quem criou {nomeDaSala ? <strong>{nomeDaSala}</strong> : 'a sala'} tirou você dela. O link ainda abre a sala, se
+            você quiser voltar.
+          </p>
+          <div className={estilos.acoesDoDialogo}>
+            <Botao aparencia="primario" onClick={sair}>
+              Ir ao saguão
+            </Botao>
+          </div>
+        </Dialogo>
+      </>
+    )
+  }
+
   const camadaAberta = gavetaEmCamada && gaveta.aberta && pagina === 'chamada'
   const nomeDe = (identidade: string) =>
     palco.pessoas.find((pessoa) => pessoa.identidade === identidade)?.nome ?? identidade
@@ -457,6 +494,14 @@ export function Sala() {
   const avisos = (
     <div className={estilos.avisos}>
       {erro && <Aviso tom="erro">Não foi possível conectar à sala: {erro}</Aviso>}
+      {erroDoDono && (
+        <Aviso tom="erro">
+          {erroDoDono}{' '}
+          <Botao aparencia="fantasma" onClick={() => setErroDoDono(null)}>
+            Fechar
+          </Botao>
+        </Aviso>
+      )}
       {linkDaSala.aviso && <Aviso tom="neutro">{linkDaSala.aviso}</Aviso>}
       {queda && (
         <Aviso tom="erro">
@@ -604,7 +649,7 @@ export function Sala() {
   )
 
   return (
-    <>
+    <ProvedorDoMenuDaPessoa dono={credenciais.dono === true} slug={slugAtual} token={credenciais.token} aoFalhar={setErroDoDono}>
       <Casca
         salaAtual={salaAtual}
         noSaguao={pagina === 'saguao'}
@@ -696,6 +741,6 @@ export function Sala() {
           </Botao>
         </div>
       </Dialogo>
-    </>
+    </ProvedorDoMenuDaPessoa>
   )
 }

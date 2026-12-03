@@ -42,7 +42,10 @@ export class LivekitRoomProviderFalso extends LivekitRoomProvider {
     return (sala?.pessoas ?? []).map((nome) => ({ identidade: `${nome}-fake01`, nome, publicandoTela: false }))
   }
 
-  override async criarSala(dados: { slug: string; nomeDaSala: string; privada: boolean; fixa: boolean }): Promise<string> {
+  /** Quem `removerPessoa` tirou, por `nomeNoSfu`. */
+  removidos: Record<string, string[]> = {}
+
+  override async criarSala(dados: { slug: string; nomeDaSala: string; privada: boolean; fixa: boolean; dono?: string }): Promise<string> {
     if (this.deveFalhar) throw new SfuIndisponivel()
     if (this.atrasoDeCriarMs > 0) await new Promise((pronto) => setTimeout(pronto, this.atrasoDeCriarMs))
     const nomeNoSfu = `${dados.slug}-fake${this.proximoNonce++}`
@@ -52,6 +55,7 @@ export class LivekitRoomProviderFalso extends LivekitRoomProvider {
       nome: dados.nomeDaSala,
       privada: dados.privada,
       fixa: dados.fixa,
+      ...(dados.dono ? { dono: dados.dono } : {}),
       pessoas: [],
       telasNoAr: 0,
       cheia: false,
@@ -70,6 +74,14 @@ export class LivekitRoomProviderFalso extends LivekitRoomProvider {
       privada: metadata.privada,
       fixa: metadata.fixa,
       anteriores: metadata.anteriores,
+      dono: metadata.dono,
     })
+  }
+
+  override async removerPessoa(nomeNoSfu: string, identidade: string): Promise<void> {
+    if (this.deveFalhar) throw new SfuIndisponivel()
+    this.removidos[nomeNoSfu] = [...(this.removidos[nomeNoSfu] ?? []), identidade]
+    const presentes = this.presentes[nomeNoSfu]
+    if (presentes) this.presentes[nomeNoSfu] = presentes.filter((p) => p.identidade !== identidade)
   }
 }

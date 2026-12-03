@@ -8,6 +8,7 @@ import { corDoNome } from '../../ui/avatares'
 import { IconeMicrofoneMudo, IconeTelaNoAr } from '../../ui/Icone'
 import { ControleDeSom } from './ControleDeSom'
 import { Video } from './Midia'
+import { useGatilhosDoMenu } from '../Casca/MenuDaPessoa'
 import estilos from './Quadros.module.css'
 
 /** O selo vermelho de quem compartilha — o mesmo na coluna, na grade e no foco. */
@@ -79,6 +80,8 @@ interface PropsDoQuadro {
  */
 export function Quadro({ peca, aoEscolher, volumes, minhaConexao, estilo, pequeno = false }: PropsDoQuadro) {
   const camera = peca.ehTela ? undefined : peca.publicacao
+  // A Tela também leva à Pessoa: é nela que o dono vê quem está transmitindo o quê.
+  const gatilhos = useGatilhosDoMenu(peca.proprio ? null : { identidade: peca.identidade, nome: peca.nome })
   useCamadaDaCamera(camera, pequeno)
   const problema = comProblemaDeConexao(peca)
   const frase = peca.ehTela ? fraseCurta(peca, minhaConexao) : null
@@ -92,6 +95,7 @@ export function Quadro({ peca, aoEscolher, volumes, minhaConexao, estilo, pequen
       data-falando={(!peca.ehTela && peca.falando) || undefined}
       data-pequeno={pequeno || undefined}
       style={{ ...estilo, ...fundo }}
+      {...gatilhos}
     >
       <button
         type="button"

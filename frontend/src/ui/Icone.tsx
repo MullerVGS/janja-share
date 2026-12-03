@@ -37,6 +37,7 @@ import {
   SpeakerSlash,
   StopCircle,
   UserPlus,
+  UserMinus,
   Users,
   VideoCamera,
   VideoCameraSlash,
@@ -116,3 +117,4 @@ export const IconePreferencias = envolver(GearSix)
 export const IconeSinal = envolver(CellSignalFull, 16)
 export const IconeGrade = envolver(SquaresFour)
 export const IconeVoltar = envolver(CaretLeft)
+export const IconeRemover = envolver(UserMinus)

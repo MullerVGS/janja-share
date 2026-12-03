@@ -5,6 +5,7 @@ import { LivekitRoomProvider } from '../../../shared/livekit/livekit-room.provid
 import { LivekitTokenProvider } from '../../../shared/livekit/livekit-token.provider'
 import { slugDaSala, slugDaSalaPrivada, validarNomeDaSala } from '../../../shared/slug'
 import { Credenciais, emitirCredenciais } from '../../credenciais'
+import { gerarChaveDeDono } from '../../dono'
 import { validarNome } from '../../nome'
 import { gerarNomeDeSalaDisponivel } from '../../nomeAutomatico'
 import { conferirTeto } from '../../teto'
@@ -60,7 +61,12 @@ export class CriarSalaUseCase {
     const slug = privada ? slugDaSalaPrivada(nomeDaSala) : slugDaSala(nomeDaSala)
     if (salasAtuais.some((s) => s.slug === slug)) throw new SalaExiste()
 
-    const nomeNoSfu = await this.room.criarSala({ slug, nomeDaSala, privada, fixa })
-    return emitirCredenciais(this.tokens, { nomeNoSfu, slug, nome: nomeDaSala, privada, fixa }, seuNome)
+    // Quem cria é o dono (ADR 0026): a chave vai para o navegador, o hash para o metadata.
+    const { chave, hash } = gerarChaveDeDono()
+    const nomeNoSfu = await this.room.criarSala({ slug, nomeDaSala, privada, fixa, dono: hash })
+    return emitirCredenciais(this.tokens, { nomeNoSfu, slug, nome: nomeDaSala, privada, fixa }, seuNome, {
+      dono: true,
+      chaveDeDono: chave,
+    })
   }
 }

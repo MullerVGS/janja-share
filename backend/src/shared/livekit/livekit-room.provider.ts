@@ -20,6 +20,11 @@ export interface MetadataDaSala {
    * antes da troca de nome chega à Sala renomeada, em vez de recriar a antiga.
    */
   anteriores?: string[]
+  /**
+   * SHA-256 (hex) da chave do dono (ADR 0026). A chave fica no navegador de quem fez a encarnação
+   * nascer; aqui só o hash, que nunca sai do servidor.
+   */
+  dono?: string
 }
 
 /** Quando a Pessoa entrou, em ms; `joinedAtMs` falta em SFU antigo, e aí vale o segundo. */
@@ -40,6 +45,8 @@ export interface ParticipanteSala {
  * o microfone está aberto. Só o que o SFU já sabe — sem identidade, que não sai do servidor.
  */
 export interface PresenteNaSala {
+  /** Só para o servidor casar a prévia com a Pessoa: a listagem não a devolve. */
+  identidade?: string
   nome: string
   aoVivo: boolean
   microfoneAberto: boolean
@@ -67,6 +74,8 @@ export interface SalaNoSfu {
   fixa?: boolean
   /** Ver `MetadataDaSala.anteriores`. Ausente quando a Sala nunca trocou de slug. */
   anteriores?: string[]
+  /** Ver `MetadataDaSala.dono`. Ausente na encarnação sem dono. */
+  dono?: string
   pessoas: string[]
   /** As mesmas pessoas de `pessoas`, com Tela e microfone. Ausente em dublês antigos. */
   presentes?: PresenteNaSala[]
@@ -162,8 +171,10 @@ export class LivekitRoomProvider {
           privada: meta.privada,
           fixa: meta.fixa,
           ...(meta.anteriores.length > 0 ? { anteriores: meta.anteriores } : {}),
+          ...(meta.dono ? { dono: meta.dono } : {}),
           pessoas: pessoas.map((p) => p.nome),
           presentes: pessoas.map((p) => ({
+            identidade: p.identidade,
             nome: p.nome,
             aoVivo: p.publicandoTela,
             microfoneAberto: p.microfoneAberto === true,
@@ -189,9 +200,15 @@ export class LivekitRoomProvider {
    * Invalida o cache ao final: sem isso, uma leitura cacheada por `listarSalas()` nos
    * próximos 2s continuaria sem enxergar a sala recém-criada.
    */
-  async criarSala(dados: { slug: string; nomeDaSala: string; privada: boolean; fixa: boolean }): Promise<string> {
+  async criarSala(dados: { slug: string; nomeDaSala: string; privada: boolean; fixa: boolean; dono?: string }): Promise<string> {
     const nomeNoSfu = `${dados.slug}-${randomBytes(TAMANHO_NONCE).toString('hex')}`
-    const metadata: MetadataDaSala = { slug: dados.slug, nome: dados.nomeDaSala, privada: dados.privada, fixa: dados.fixa }
+    const metadata: MetadataDaSala = {
+      slug: dados.slug,
+      nome: dados.nomeDaSala,
+      privada: dados.privada,
+      fixa: dados.fixa,
+      ...(dados.dono ? { dono: dados.dono } : {}),
+    }
     try {
       await this.cliente().createRoom({
         name: nomeNoSfu,
@@ -220,6 +237,19 @@ export class LivekitRoomProvider {
     }
     this.cache = null
   }
+
+  /**
+   * Tira uma Pessoa da Sala (ADR 0026). O SFU fecha a conexão dela com `PARTICIPANT_REMOVED`; o
+   * token continua valendo, e quem tem o link entra de novo — remover não é banir.
+   */
+  async removerPessoa(nomeNoSfu: string, identidade: string): Promise<void> {
+    try {
+      await this.cliente().removeParticipant(nomeNoSfu, identidade)
+    } catch {
+      throw new SfuIndisponivel()
+    }
+    this.cache = null
+  }
 }
 
 interface MetadataLido {
@@ -228,19 +258,28 @@ interface MetadataLido {
   privada: boolean
   fixa: boolean
   anteriores: string[]
+  dono: string | null
 }
 
 function metadataDaSala(metadata: string): MetadataLido {
   try {
-    const dados = JSON.parse(metadata) as { slug?: unknown; nome?: unknown; privada?: unknown; fixa?: unknown; anteriores?: unknown }
+    const dados = JSON.parse(metadata) as {
+      slug?: unknown
+      nome?: unknown
+      privada?: unknown
+      fixa?: unknown
+      anteriores?: unknown
+      dono?: unknown
+    }
     return {
       slug: typeof dados.slug === 'string' ? dados.slug : null,
       nome: typeof dados.nome === 'string' ? dados.nome : null,
       privada: dados.privada === true,
       fixa: dados.fixa === true,
       anteriores: Array.isArray(dados.anteriores) ? dados.anteriores.filter((s): s is string => typeof s === 'string') : [],
+      dono: typeof dados.dono === 'string' && dados.dono !== '' ? dados.dono : null,
     }
   } catch {
-    return { slug: null, nome: null, privada: false, fixa: false, anteriores: [] }
+    return { slug: null, nome: null, privada: false, fixa: false, anteriores: [], dono: null }
   }
 }

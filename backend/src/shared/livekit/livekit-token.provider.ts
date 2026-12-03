@@ -17,10 +17,19 @@ export class LivekitTokenProvider {
   /**
    * Grant no nome interno da sala, nunca no slug público, com mídia, dados e TTL de 8h. As fontes
    * publicáveis são listadas uma a uma: fonte nova é decisão, não default do SFU.
+   *
+   * O dono da encarnação leva o atributo `dono` (ADR 0026). O token é assinado por nós, então o
+   * servidor confia no atributo ao remover alguém; sem `canUpdateOwnMetadata`, ninguém o muda
+   * de dentro da Sala.
    */
-  async emitir(nomeNoSfu: string, identidade: string, nome: string): Promise<string> {
+  async emitir(nomeNoSfu: string, identidade: string, nome: string, dono = false): Promise<string> {
     const { livekitApiKey, livekitApiSecret } = env()
-    const at = new AccessToken(livekitApiKey, livekitApiSecret, { identity: identidade, name: nome, ttl: TTL_TOKEN })
+    const at = new AccessToken(livekitApiKey, livekitApiSecret, {
+      identity: identidade,
+      name: nome,
+      ttl: TTL_TOKEN,
+      ...(dono ? { attributes: { dono: '1' } } : {}),
+    })
     at.addGrant({
       roomJoin: true,
       room: nomeNoSfu,

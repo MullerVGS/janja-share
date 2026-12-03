@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
-import { TokenVerifier } from 'livekit-server-sdk'
-import { env } from '../../../shared/env'
-import { Espere, ForaDaSala, SalaExiste, SalaNaoExiste } from '../../../shared/erros'
+import { Espere, SalaExiste, SalaNaoExiste } from '../../../shared/erros'
 import { Freio } from '../../../shared/freio'
 import { LivekitRoomProvider, SalaNoSfu } from '../../../shared/livekit/livekit-room.provider'
 import { slugDaSala, slugDaSalaPrivada, sufixoDoSlugPrivado, validarNomeDaSala } from '../../../shared/slug'
+import { conferirPresenca } from '../../presenca'
+import { PreviasDasTelas } from '../../previas'
 
 const LIMITE_POR_MINUTO = 10
 const JANELA_MINUTO_MS = 60_000
@@ -29,9 +29,9 @@ export interface SalaAjustada {
 }
 
 /**
- * Muda nome e visibilidade de uma Sala viva, sem recriá-la (ADR 0013). Não há dono: qualquer
- * Pessoa presente pode, e presente quer dizer as duas coisas — um token desta encarnação e a
- * identidade dele dentro da Sala agora.
+ * Muda nome e visibilidade de uma Sala viva, sem recriá-la (ADR 0013). Qualquer Pessoa presente
+ * pode — o dono só remove (ADR 0026) — e presente quer dizer as duas coisas: um token desta
+ * encarnação e a identidade dele dentro da Sala agora.
  *
  * O slug segue o nome e a visibilidade: pública usa o slug do nome; privada que continua
  * privada guarda o sufixo sorteado, para o segredo do link não mudar junto com o nome; pública
@@ -44,6 +44,7 @@ export class AjustarSalaUseCase {
   constructor(
     private readonly room: LivekitRoomProvider,
     private readonly freio: Freio,
+    private readonly previas: PreviasDasTelas,
   ) {}
 
   async execute({ slug, token, nome: nomeBruto, privada: privadaBruta, ip }: AjustarSalaComando): Promise<SalaAjustada> {
@@ -54,7 +55,7 @@ export class AjustarSalaUseCase {
     const salas = await this.room.listarSalasSemCache()
     const sala = salas.find((s) => s.slug === slug)
     if (!sala) throw new SalaNaoExiste()
-    await this.conferirPresenca(sala, token)
+    await conferirPresenca(this.room, sala, token)
 
     const nome = nomeBruto === undefined ? sala.nome : validarNomeDaSala(nomeBruto)
     // O DTO garante booleano quando vem; ausente mantém a visibilidade de agora.
@@ -75,26 +76,11 @@ export class AjustarSalaUseCase {
       privada,
       fixa,
       ...(anteriores.length > 0 ? { anteriores } : {}),
+      ...(sala.dono ? { dono: sala.dono } : {}),
     })
+    // A privada não aparece no saguão, e a prévia de quando ela era pública não fica para trás.
+    if (privada) this.previas.esquecerSala(sala.nomeNoSfu)
     return { slug: novoSlug, nomeDaSala: nome, privada, fixa }
-  }
-
-  private async conferirPresenca(sala: SalaNoSfu, token: string | null): Promise<void> {
-    if (!token) throw new ForaDaSala()
-    const { livekitApiKey, livekitApiSecret } = env()
-    let identidade: string | undefined
-    let encarnacao: string | undefined
-    try {
-      const claims = await new TokenVerifier(livekitApiKey, livekitApiSecret).verify(token)
-      identidade = claims.sub
-      encarnacao = claims.video?.room
-    } catch {
-      throw new ForaDaSala()
-    }
-    if (!identidade || encarnacao !== sala.nomeNoSfu) throw new ForaDaSala()
-
-    const presentes = await this.room.participantes(sala.nomeNoSfu)
-    if (!presentes.some((p) => p.identidade === identidade)) throw new ForaDaSala()
   }
 }
 

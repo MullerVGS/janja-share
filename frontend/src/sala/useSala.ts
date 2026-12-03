@@ -69,6 +69,8 @@ export interface EstadoDaSala {
    * a Tela desta pessoa ficou guardada e volta ao ar junto com a sala.
    */
   queda: Queda | null
+  /** O dono tirou esta Pessoa da Sala; a conexão não volta sozinha (ADR 0026). */
+  removida: boolean
   /** Muda a cada evento do palco; existe para forçar a releitura do `Room`. */
   versao: number
   /** O Chrome bloqueia áudio antes de um gesto do usuário; quando bloqueia, isto fica falso. */
@@ -92,6 +94,7 @@ export function useSala(credenciais: Credenciais | null): EstadoDaSala {
   const [conexao, setConexao] = useState<ConnectionState>(ConnectionState.Disconnected)
   const [erro, setErro] = useState<string | null>(null)
   const [queda, setQueda] = useState<Queda | null>(null)
+  const [removida, setRemovida] = useState(false)
   const [versao, setVersao] = useState(0)
   const [audioLiberado, setAudioLiberado] = useState(true)
 
@@ -133,6 +136,7 @@ export function useSala(credenciais: Credenciais | null): EstadoDaSala {
     setConexao(ConnectionState.Connecting)
     setErro(null)
     setQueda(null)
+    setRemovida(false)
 
     // Uma sala descartada não fala mais pela UI. Sem esta guarda, o `connect` interrompido pela
     // limpeza (o StrictMode monta duas vezes em desenvolvimento) pintaria um erro de conexão
@@ -234,6 +238,13 @@ export function useSala(credenciais: Credenciais | null): EstadoDaSala {
         setErro('Você entrou nesta sala em outra aba; esta ficou de fora.')
         return
       }
+      // O dono tirou esta Pessoa da Sala (ADR 0026): religar sozinho desfaria o que ele fez. O
+      // link continua abrindo a Sala — remover não é banir.
+      if (motivo === DisconnectReason.PARTICIPANT_REMOVED) {
+        pararOrfas()
+        setRemovida(true)
+        return
+      }
       religar(1)
     })
 
@@ -262,6 +273,7 @@ export function useSala(credenciais: Credenciais | null): EstadoDaSala {
     conexao,
     erro,
     queda,
+    removida,
     versao,
     audioLiberado,
     liberarAudio: () => {

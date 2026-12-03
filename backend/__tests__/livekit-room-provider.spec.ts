@@ -63,8 +63,8 @@ describe('LivekitRoomProvider — listarSalas() com o SDK dublado', () => {
         fixa: false,
         pessoas: ['Ana', 'Bea'],
         presentes: [
-          { nome: 'Ana', aoVivo: true, microfoneAberto: false },
-          { nome: 'Bea', aoVivo: false, microfoneAberto: false },
+          { identidade: 'Ana-abc123', nome: 'Ana', aoVivo: true, microfoneAberto: false },
+          { identidade: 'Bea-abc123', nome: 'Bea', aoVivo: false, microfoneAberto: false },
         ],
         telasNoAr: 1,
         cheia: false,
@@ -81,9 +81,9 @@ describe('LivekitRoomProvider — listarSalas() com o SDK dublado', () => {
     const [jogatina] = await new LivekitRoomProvider().listarSalas()
 
     expect(jogatina?.presentes).toEqual([
-      { nome: 'Ana', aoVivo: true, microfoneAberto: true },
-      { nome: 'Bea', aoVivo: false, microfoneAberto: false },
-      { nome: 'Cid', aoVivo: false, microfoneAberto: false },
+      { identidade: 'Ana-abc123', nome: 'Ana', aoVivo: true, microfoneAberto: true },
+      { identidade: 'Bea-abc123', nome: 'Bea', aoVivo: false, microfoneAberto: false },
+      { identidade: 'Cid-abc123', nome: 'Cid', aoVivo: false, microfoneAberto: false },
     ])
   })
 

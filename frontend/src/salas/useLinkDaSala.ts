@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { Credenciais, SalaAjustada } from '../api/salas'
 import { useSessao } from '../sessao/sessao'
+import { moverChaveDeDono } from './chavesDeDono'
 import { enderecoDaSala } from './link'
 import { lembrarSala } from './suasSalas'
 
@@ -122,7 +123,10 @@ export function useLinkDaSala(sala: Room | null, credenciais: Credenciais | null
     // Mesmo token, mesma encarnação: só o slug e o que se mostra mudam. A Sala reconhece a
     // credencial pelo token e não reconecta.
     guardar({ ...de, ...link })
-    if (antes !== link.slug) encerrar(antes)
+    if (antes !== link.slug) {
+      encerrar(antes)
+      moverChaveDeDono(antes, link.slug)
+    }
     if (link.fixa) {
       lembrarSala(
         { slug: link.slug, nome: link.nomeDaSala, privada: link.privada },

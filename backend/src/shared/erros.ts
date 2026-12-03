@@ -38,10 +38,38 @@ export class SalaNaoExiste extends ErroApi {
   }
 }
 
-/** Só quem está dentro da Sala muda nome e visibilidade: a Sala não tem dono (ADR 0013). */
+/** Só quem está dentro da Sala muda nome e visibilidade, remove alguém ou manda prévia. */
 export class ForaDaSala extends ErroApi {
   constructor() {
     super(HttpStatus.FORBIDDEN, 'fora_da_sala')
+  }
+}
+
+/** Remover alguém é do dono da encarnação (ADR 0026). */
+export class NaoEDono extends ErroApi {
+  constructor() {
+    super(HttpStatus.FORBIDDEN, 'nao_e_dono')
+  }
+}
+
+/** A Pessoa a remover já não está na Sala (ou é quem pede). */
+export class PessoaNaoEsta extends ErroApi {
+  constructor() {
+    super(HttpStatus.NOT_FOUND, 'pessoa_nao_esta')
+  }
+}
+
+/** Prévia só de Sala pública e de quem está com a Tela no ar (ADR 0026). */
+export class SemPrevia extends ErroApi {
+  constructor() {
+    super(HttpStatus.FORBIDDEN, 'sem_previa')
+  }
+}
+
+/** A foto da prévia não é um JPEG, ou é grande demais. */
+export class PreviaInvalida extends ErroApi {
+  constructor() {
+    super(HttpStatus.BAD_REQUEST, 'previa_invalida')
   }
 }
 

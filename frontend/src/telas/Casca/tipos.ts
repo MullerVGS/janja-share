@@ -16,6 +16,10 @@ export interface SalaAtual {
 /** Uma linha de pessoa dentro de uma sala da coluna. */
 export interface PessoaNaColuna {
   chave: string
+  /** Só na Sala atual, onde o dono pode remover alguém pelo botão direito (ADR 0026). */
+  identidade?: string
+  /** O `id` da foto da Tela no ar, nas Salas públicas da lista (ADR 0026). */
+  previa?: string
   nome: string
   aoVivo: boolean
   microfoneAberto: boolean

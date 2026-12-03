@@ -8,4 +8,6 @@ export class EntrarSalaDto {
    * gerar o slug do link (ver `salaPeloSlug`).
    */
   @IsOptional() @IsString() @MaxLength(40) nomeDaSala?: string
+  /** A chave de dono que este navegador guarda para o slug (ADR 0026). */
+  @IsOptional() @IsString() @MaxLength(64) chaveDeDono?: string
 }

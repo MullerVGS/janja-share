@@ -9,6 +9,7 @@ import {
   IconeSalaDeVoz,
   IconeSetaBaixo,
 } from '../../ui/Icone'
+import { useGatilhosDoMenu } from './MenuDaPessoa'
 import type { PessoaNaColuna, SalaAtual } from './tipos'
 import estilos from './ColunaDeSalas.module.css'
 
@@ -61,6 +62,23 @@ function linhasDa(noAr: SalaNaLista[] | undefined, salaAtual: SalaAtual | null):
 }
 
 function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssistir?: () => void }) {
+  const gatilhos = useGatilhosDoMenu(
+    pessoa.identidade && !pessoa.proprio ? { identidade: pessoa.identidade, nome: pessoa.nome } : null,
+  )
+  // A foto da Tela no ar, nas Salas públicas de fora (ADR 0026): quem passa vê o que está
+  // passando antes de entrar. Clicar nela é o mesmo que clicar em "Ao vivo".
+  const previa = pessoa.aoVivo && pessoa.previa && (
+    <button
+      type="button"
+      className={estilos.previa}
+      tabIndex={-1}
+      aria-hidden="true"
+      disabled={!aoAssistir}
+      onClick={aoAssistir}
+    >
+      <img src={`/api/previas/${encodeURIComponent(pessoa.previa)}`} alt="" loading="lazy" decoding="async" />
+    </button>
+  )
   const conteudo = (
     <>
       <Avatar nome={pessoa.nome} tamanho={24} falando={pessoa.falando} />
@@ -92,7 +110,7 @@ function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssist
   if (pessoa.aoVivo && !pessoa.proprio && aoAssistir) {
     const rotulo = `Assistir a tela de ${pessoa.nome}`
     return (
-      <li className={estilos.pessoa}>
+      <li className={estilos.pessoa} {...gatilhos}>
         <button
           type="button"
           className={estilos.conteudoDaPessoa}
@@ -102,12 +120,14 @@ function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssist
         >
           {conteudo}
         </button>
+        {previa}
       </li>
     )
   }
   return (
-    <li className={estilos.pessoa}>
+    <li className={estilos.pessoa} {...gatilhos}>
       <span className={estilos.conteudoDaPessoa}>{conteudo}</span>
+      {previa}
     </li>
   )
 }

@@ -1,0 +1,42 @@
+/* Aberto onde o ponteiro estava, como o menu de contexto de qualquer programa. */
+.menu {
+  position: fixed;
+  z-index: 80;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  padding: var(--e2);
+  border-radius: var(--raio-md);
+  border: 1px solid var(--linha);
+  background: var(--superficie-mais-alta);
+  box-shadow: var(--sombra-lg);
+  color: var(--texto);
+  font-size: var(--texto-md);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--e3) 0 var(--e2);
+  border: none;
+  border-radius: var(--raio-md);
+  background: transparent;
+  color: var(--perigo-texto);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--perigo-fraca);
+  outline: none;
+}
+
+.icone {
+  display: flex;
+  flex: none;
+}

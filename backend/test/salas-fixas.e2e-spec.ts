@@ -240,6 +240,8 @@ describe('salas fixas (ADR 0013, ADR 0024)', () => {
         privada: false,
         fixa: true,
         anteriores: ['eclipse'],
+        // O dono da encarnação sobrevive à troca de nome (ADR 0026).
+        dono: expect.stringMatching(/^[0-9a-f]{64}$/),
       })
       expect(sfu.salasAtuais).toHaveLength(1)
     })

@@ -184,13 +184,15 @@
 }
 
 .pessoa {
-  height: 32px;
+  min-height: 32px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
 
 .conteudoDaPessoa {
   flex: 1;
+  height: 32px;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -275,4 +277,37 @@ button.conteudoDaPessoa:hover .aoVivo {
   color: #000;
   font-size: 11px;
   font-weight: var(--peso-forte);
+}
+
+/*
+ * A prévia da Tela no ar (ADR 0026), embaixo de quem transmite, alinhada com o nome: uma foto a
+ * cada 30 s, sem vídeo. A troca de foto não pisca — o navegador segura a anterior até a nova
+ * chegar.
+ */
+.previa {
+  flex-basis: 100%;
+  display: block;
+  aspect-ratio: 16 / 9;
+  margin: 2px var(--e2) var(--e2) calc(var(--e2) * 2 + 24px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-md);
+  background: #000;
+  cursor: pointer;
+}
+
+.previa:disabled {
+  cursor: default;
+}
+
+.previa img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.previa:hover:not(:disabled) {
+  border-color: var(--acao);
 }
