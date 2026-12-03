@@ -97,6 +97,109 @@
   background: var(--linha);
 }
 
+/*
+ * O "×" de esquecer: um círculo pequeno no canto de cima do ícone, que só aparece sob o ponteiro
+ * (ou com o foco do teclado) e fica por cima do canto arredondado, como o fechar de uma aba.
+ */
+.esquecer {
+  position: absolute;
+  top: -4px;
+  left: calc(50% + var(--tamanho-do-icone-do-trilho) / 2 - 12px);
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--base-mais-baixa);
+  border-radius: 50%;
+  background: var(--superficie-mais-alta);
+  color: var(--texto-fraco);
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.7);
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease-out,
+    transform 0.12s ease-out,
+    background-color 0.12s ease-out,
+    color 0.12s ease-out;
+}
+
+.item:hover .esquecer,
+.esquecer:focus-visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.esquecer:hover,
+.esquecer:focus-visible {
+  background: var(--perigo);
+  color: #fff;
+  outline: none;
+}
+
+/*
+ * A dica: fora do trilho (portal), presa ao meio do ícone, com a setinha apontando para ele. Entra
+ * num piscar, sem a espera da dica do navegador.
+ */
+.dica {
+  position: fixed;
+  z-index: 90;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 260px;
+  padding: var(--e2) var(--e3);
+  border-radius: var(--raio-md);
+  background: var(--superficie-mais-alta);
+  box-shadow: var(--sombra-md);
+  pointer-events: none;
+  animation: dicaEntra 0.1s ease-out;
+}
+
+.dica::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: translateY(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+.tituloDaDica {
+  position: relative;
+  color: var(--texto-forte);
+  font-size: var(--texto-md);
+  font-weight: var(--peso-forte);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.detalheDaDica {
+  position: relative;
+  color: var(--texto-fraco);
+  font-size: var(--texto-sm);
+  line-height: 1.25;
+}
+
+@keyframes dicaEntra {
+  from {
+    opacity: 0;
+    transform: translate(-4px, -50%) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dica {
+    animation: none;
+  }
+}
+
 /* Natal (src/estacao.ts): o gorro no ícone do saguão, parado e sem pegar clique. */
 :global(:root[data-estacao='natal']) .icone[data-saguao] {
   position: relative;

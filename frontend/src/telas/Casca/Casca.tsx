@@ -131,6 +131,7 @@ export function Casca({
           noSaguao={noSaguao}
           aoIrAoSaguao={aoIrAoSaguao}
           aoEscolher={(sala) => escolher(sala.slug)}
+          aoEsquecer={suas.esquecer}
           aoCriar={abrirCriar}
         />
         <div className={estilos.coluna}>

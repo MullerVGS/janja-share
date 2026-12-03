@@ -6,6 +6,7 @@ import type { SalaNaLista } from '../src/api/salas'
 import { gravarPreferencias, lerPreferencias } from '../src/preferencias'
 import { esquecerPedidoParaAssistir, pedidoParaAssistir } from '../src/salas/assistirAoEntrar'
 import { useSessao } from '../src/sessao/sessao'
+import { lembrarSala, lerSuasSalas } from '../src/salas/suasSalas'
 import { Inicio } from '../src/telas/Inicio/Inicio'
 import { montar } from './apoio/montar'
 import { chamadas, servir } from './apoio/servidorFalso'
@@ -235,6 +236,38 @@ describe('início: a página do saguão', () => {
     const trilho = await screen.findByRole('navigation', { name: 'Suas salas' })
     expect(within(trilho).getByRole('button', { name: 'Saguão' })).toHaveAttribute('aria-current', 'page')
     expect(within(trilho).getByRole('button', { name: 'Criar uma sala' })).toBeInTheDocument()
+  })
+})
+
+describe('início: o trilho de Suas salas', () => {
+  it('a dica aparece na hora, com o nome e quem está dentro', async () => {
+    lembrarSala({ slug: 'jogatina', nome: 'Jogatina', privada: false })
+    servir({ 'GET /api/salas': { corpo: [{ slug: 'jogatina', nome: 'Jogatina', pessoas: ['Ana', 'Bea'], telasNoAr: 0, cheia: false }] } })
+    const usuario = userEvent.setup()
+    montarInicio()
+
+    const trilho = await screen.findByRole('navigation', { name: 'Suas salas' })
+    await usuario.hover(await within(trilho).findByRole('button', { name: 'Jogatina · 2 pessoas agora' }))
+
+    const dica = screen.getByRole('tooltip')
+    expect(dica).toHaveTextContent('Jogatina')
+    expect(dica).toHaveTextContent('2 pessoas agora')
+    await usuario.unhover(within(trilho).getByRole('button', { name: 'Jogatina · 2 pessoas agora' }))
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('o × esquece a Sala só neste navegador: ela sai do trilho e de Suas salas', async () => {
+    lembrarSala({ slug: 'jogatina', nome: 'Jogatina', privada: false })
+    servir({ 'GET /api/salas': { corpo: [] } })
+    // O × só pega clique sob o ponteiro (`:hover` no CSS), que o jsdom não simula.
+    const usuario = userEvent.setup({ pointerEventsCheck: 0 })
+    montarInicio()
+
+    const trilho = await screen.findByRole('navigation', { name: 'Suas salas' })
+    await usuario.click(within(trilho).getByRole('button', { name: 'Esquecer Jogatina' }))
+
+    expect(within(trilho).queryByRole('button', { name: 'Jogatina' })).not.toBeInTheDocument()
+    expect(lerSuasSalas()).toEqual([])
   })
 })
 

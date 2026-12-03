@@ -22,7 +22,7 @@ O janja-share permite compartilhar tela em salas que a turma reabre pelo mesmo l
 
 **Link da Sala** — o endereço `/sala/<slug>`, e só. O link é a identidade da Sala: é ele que vai no convite e em Suas salas, e é ele que traz de volta a Sala que expirou, com o nome e a visibilidade que o slug diz.
 
-**Suas salas** — as Salas fixas que este navegador visitou, guardadas só nele, para voltar em um clique.
+**Suas salas** — as Salas fixas que este navegador visitou nos últimos 3 dias, guardadas só nele, para voltar em um clique. Esquecer uma (o × do trilho) só a tira deste navegador: a Sala continua existindo e o link a abre.
 
 **Pessoa** — alguém presente em uma Sala, com nome e identidade válidos somente naquela encarnação. `Participant` aparece apenas na integração técnica com o LiveKit; não use `User` ou `Account` no domínio.
 

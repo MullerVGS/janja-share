@@ -61,9 +61,10 @@ describe('suas salas', () => {
     expect(salas.some((sala) => sala.slug === 's-0')).toBe(false)
   })
 
-  it('esquece depois de 30 dias e quando a pessoa tira da lista', () => {
+  it('esquece depois de 3 dias e quando a pessoa tira da lista', () => {
     lembrarSala(eclipse, undefined, 0)
-    expect(lerSuasSalas(31 * 24 * 60 * 60 * 1000)).toEqual([])
+    expect(lerSuasSalas(3 * 24 * 60 * 60 * 1000 - 1)).toHaveLength(1)
+    expect(lerSuasSalas(3 * 24 * 60 * 60 * 1000)).toEqual([])
 
     lembrarSala(eclipse)
     expect(salaLembrada('eclipse')).not.toBeNull()

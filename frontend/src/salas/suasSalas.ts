@@ -14,8 +14,11 @@ const VERSAO = 1
 /** Mais que isso não cabe numa olhada; a mais antiga sai. */
 export const LIMITE_DE_SUAS_SALAS = 12
 
-/** Um mês sem entrar: o link ainda traz a Sala de volta, mas o item já só ocupa espaço. */
-const ESQUECER_DEPOIS_MS = 30 * 24 * 60 * 60 * 1000
+/**
+ * Três dias sem entrar: três em cada quatro grupos voltam nesse prazo, e o trilho não acumula as
+ * Salas de uma noite só. O link continua trazendo a Sala de volta depois disso.
+ */
+export const ESQUECER_DEPOIS_MS = 3 * 24 * 60 * 60 * 1000
 
 export interface SalaLembrada {
   slug: string
