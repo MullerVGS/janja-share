@@ -1,6 +1,6 @@
 # 0013 — Sala fixa: o SFU guarda a Sala adormecida e o link assinado a traz de volta
 
-Status: aceito, alterado pelo [0024](0024-o-link-e-so-o-slug.md) (o link sem assinatura)
+Status: aceito, alterado pelo [0024](0024-o-link-e-so-o-slug.md) (o link sem assinatura) e pelo [0026](0026-o-dono-remove-e-o-saguao-ve-a-tela.md) (o dono)
 Registro: 2026-10-22
 
 Altera o [0002](0002-criacao-e-encarnacao-das-salas.md), o [0006](0006-visibilidade-efemera-das-salas.md)

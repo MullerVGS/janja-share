@@ -4,7 +4,11 @@ O janja-share permite compartilhar tela em salas que a turma reabre pelo mesmo l
 
 ## Glossário
 
-**Sala** — encontro identificado por um nome. Pode ser pública no saguão ou privada; a privada não é listada e ganha um sufixo sorteado no slug, então só chega nela quem tem o link. Um mesmo nome é único entre salas vivas (acordadas ou adormecidas) e pode ser reutilizado com segurança depois que a sala expira. Nome e visibilidade podem mudar depois de criar, por qualquer Pessoa presente: a Sala não tem dono.
+**Sala** — encontro identificado por um nome. Pode ser pública no saguão ou privada; a privada não é listada e ganha um sufixo sorteado no slug, então só chega nela quem tem o link. Um mesmo nome é único entre salas vivas (acordadas ou adormecidas) e pode ser reutilizado com segurança depois que a sala expira. Nome e visibilidade podem mudar depois de criar, por qualquer Pessoa presente.
+
+**Dono** — quem fez a encarnação nascer, criando a Sala ou trazendo-a de volta pelo link, e guarda a chave dela neste navegador. Só o dono remove alguém da Sala (botão direito na Pessoa ou na Tela dela); remover não é banir, e o link traz a pessoa de volta.
+
+**Prévia** — a foto da Tela de quem está no ar numa Sala pública, renovada a cada 30 s e mostrada na coluna de salas. A Sala privada não tem prévia.
 
 **Sala fixa** — o padrão. Quando todos saem, ela adormece em vez de morrer e fica guardada por 7 dias, contados de novo a cada encontro.
 
