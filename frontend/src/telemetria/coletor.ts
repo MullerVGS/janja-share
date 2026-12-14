@@ -19,7 +19,8 @@ import {
 } from './amostra'
 import { anotar, ultima, type Historico } from './historico'
 import { avaliarRecepcao, rearmarVigia, VIGIA_NOVO, type EstadoDaRecepcao, type Vigia } from '../sala/recepcao'
-import { chegaDireto, enviaDireto } from '../sala/useConexaoDireta'
+import { chegaDireto, enviaDireto, receptorDireto } from '../sala/useConexaoDireta'
+import { AgregadorDeQualidade, ehMovel, navegadorDe, type ResumoDaQualidade } from './qualidadeDoProduto'
 import {
   desempacotarPulso,
   desempacotarRelato,
@@ -33,6 +34,37 @@ import {
 } from './relato'
 
 const INTERVALO_MS = 1000
+/** A base de leitura da Tela que chega pela conexão direta não se mistura com a do SFU. */
+const SUFIXO_DA_DIRETA = ':direta'
+
+/**
+ * Manda os resumos da qualidade do produto (ADR 0028). No `pagehide` vai por `sendBeacon`, que
+ * sobrevive à aba fechando; o resto, por `fetch`. Registro é bônus: falhar não muda a Sala.
+ */
+function enviarQualidade(resumos: ResumoDaQualidade[], saindo = false) {
+  for (const resumo of resumos) {
+    const corpo = JSON.stringify(resumo)
+    try {
+      if (saindo && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon('/api/qualidade', new Blob([corpo], { type: 'application/json' }))
+      } else if (typeof fetch === 'function') {
+        void fetch('/api/qualidade', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: corpo,
+          keepalive: true,
+        }).catch(() => {})
+      }
+    } catch {
+      // Sem rede ou sem API: o minuto se perde, e só ele.
+    }
+  }
+}
+
+function telasNoAr(sala: Room): number {
+  const participantes = [sala.localParticipant, ...sala.remoteParticipants.values()]
+  return participantes.filter((participante) => participante.getTrackPublication(Track.Source.ScreenShare)).length
+}
 
 export interface Telemetria {
   /** A própria transmissão; vazio quando não há tela publicada. */
@@ -89,6 +121,9 @@ export interface Coletor {
 export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => void): Coletor {
   let estado = TELEMETRIA_VAZIA
   let vivo = true
+  const agente = typeof navigator === 'undefined' ? '' : navigator.userAgent
+  const sessao = Math.random().toString(36).slice(2, 10)
+  const qualidade = new AgregadorDeQualidade(sessao, navegadorDe(agente), ehMovel(agente))
   let lendo = false
   let batidas = 0
 
@@ -218,6 +253,7 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
       if (sidsRecebidos.get(identidade) !== publicacao.trackSid) {
         sidsRecebidos.set(identidade, publicacao.trackSid)
         basesRecebidas.delete(identidade)
+        basesRecebidas.delete(`${identidade}${SUFIXO_DA_DIRETA}`)
         vigias.set(identidade, VIGIA_NOVO)
       }
 
@@ -230,7 +266,12 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
       const direta = chegaDireto(identidade)
       const marcar = (amostra: AmostraDoEspectador) =>
         emPausa ? { ...amostra, emPausa, ...(direta ? { direta } : {}) } : amostra
-      const receiver = (publicacao.track as RemoteTrack | undefined)?.receiver
+      // Pela conexão direta, o que se mede é ela: a assinatura no SFU está pausada. Cada caminho
+      // tem a própria base, senão a primeira diferença depois da troca sai negativa.
+      const receptorDaDireta = direta ? receptorDireto(identidade) : null
+      const chaveDaBase = receptorDaDireta ? `${identidade}${SUFIXO_DA_DIRETA}` : identidade
+      const receiver = receptorDaDireta ?? (publicacao.track as RemoteTrack | undefined)?.receiver
+      basesRecebidas.delete(receptorDaDireta ? identidade : `${identidade}${SUFIXO_DA_DIRETA}`)
 
       if (!receiver) {
         // Publicação sem faixa: a assinatura nunca chegou a se materializar, ou está na janela
@@ -247,14 +288,14 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
         receiver
           .getStats()
           .then((relatorio) => {
-            const leitura = lerAmostraDoEspectador(relatorio, basesRecebidas.get(identidade) ?? null)
-            basesRecebidas.set(identidade, leitura.base)
+            const leitura = lerAmostraDoEspectador(relatorio, basesRecebidas.get(chaveDaBase) ?? null)
+            basesRecebidas.set(chaveDaBase, leitura.base)
             const amostra = marcar(leitura.amostra)
             recebidas.set(identidade, anotar(historico, amostra))
             avaliarEAgir(identidade, amostra, pausada)
           })
           .catch(() => {
-            basesRecebidas.set(identidade, null)
+            basesRecebidas.set(chaveDaBase, null)
             const amostra = marcar(amostraVaziaDoEspectador(Date.now()))
             recebidas.set(identidade, anotar(historico, amostra))
             avaliarEAgir(identidade, amostra, pausada)
@@ -270,6 +311,7 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
       vigias.delete(identidade)
       sidsRecebidos.delete(identidade)
       basesRecebidas.delete(identidade)
+      basesRecebidas.delete(`${identidade}${SUFIXO_DA_DIRETA}`)
     }
     return recebidas
   }
@@ -330,6 +372,7 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
     try {
       const [emissor, recebidas] = await Promise.all([lerEmissor(), lerRecebidas()])
       if (!vivo) return
+      anotarQualidade(recebidas)
       if (batidas % (INTERVALO_DO_RELATO_MS / INTERVALO_MS) === 0) {
         relatar(recebidas)
         pulsar(emissor)
@@ -378,14 +421,35 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
     publicar({ ...estado, espectadores })
   }
 
+  /** Cada Tela vista neste segundo entra no resumo do minuto, pelo caminho que a trouxe. */
+  function anotarQualidade(recebidas: ReadonlyMap<string, Historico<AmostraDoEspectador>>) {
+    const agora = Date.now()
+    const contexto = {
+      pessoas: sala.remoteParticipants.size + 1,
+      telas: telasNoAr(sala),
+      visivel: typeof document === 'undefined' || document.visibilityState === 'visible',
+    }
+    for (const [identidade, historico] of recebidas) {
+      const amostra = ultima(historico)
+      if (!amostra) continue
+      qualidade.anotar(identidade, amostra, { ...contexto, caminho: amostra.direta ? 'direta' : 'sfu' }, agora)
+    }
+    enviarQualidade(qualidade.fechar(agora))
+  }
+
+  const aoSairDaPagina = () => enviarQualidade(qualidade.fechar(Date.now(), true), true)
+
   sala.on(RoomEvent.DataReceived, receber)
   const relogio = setInterval(() => void bater(), INTERVALO_MS)
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', aoSairDaPagina)
 
   return {
     parar() {
       vivo = false
       clearInterval(relogio)
       sala.off(RoomEvent.DataReceived, receber)
+      if (typeof window !== 'undefined') window.removeEventListener('pagehide', aoSairDaPagina)
+      enviarQualidade(qualidade.fechar(Date.now(), true))
     },
 
     recarregar() {

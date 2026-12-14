@@ -86,6 +86,15 @@ export function chegaDireto(identidade: string): boolean {
   return levadasAgora.has(identidade)
 }
 
+/**
+ * O receiver da Tela que chega direto, para a telemetria ler as estatísticas do caminho que de fato
+ * leva a imagem — a assinatura no SFU está pausada e não diz nada.
+ */
+const receptoresAgora = new Map<string, RTCRtpReceiver>()
+export function receptorDireto(identidade: string): RTCRtpReceiver | null {
+  return receptoresAgora.get(identidade) ?? null
+}
+
 /** A própria Tela vai direto: o pulso não repete a medida de conexão do SFU, que fica sem bytes. */
 let enviandoAgora = false
 export function enviaDireto(): boolean {
@@ -113,6 +122,7 @@ interface Emissao extends Tentativa {
 }
 
 interface Recepcao extends Tentativa {
+  receptor: RTCRtpReceiver | null
   video: MediaStreamTrack | null
   audio: MediaStreamTrack | null
   conferindo: boolean
@@ -227,6 +237,8 @@ export function useConexaoDireta(sala: Room | null, versao: number, perfil: Perf
       const enviandoPara = emissao?.levando ? emissao.par : null
       levadasAgora.clear()
       for (const identidade of levadas) levadasAgora.add(identidade)
+      receptoresAgora.clear()
+      if (recepcao?.levando && recepcao.receptor) receptoresAgora.set(recepcao.par, recepcao.receptor)
       enviandoAgora = enviandoPara !== null
       const iguais =
         ultimo.enviandoPara === enviandoPara &&
@@ -278,17 +290,18 @@ export function useConexaoDireta(sala: Room | null, versao: number, perfil: Perf
 
     function abrirEmissao(par: string, tela: LocalTrack, som: LocalTrack | undefined) {
       const atual = perfilAtual.current
-      const fluxo = new MediaStream([tela.mediaStreamTrack])
       const pc = novaConexao(() => emissao)
+      // Imagem e som em fluxos separados, como chegam pelo SFU: no mesmo fluxo o navegador segura
+      // a imagem para sincronizar com o som, e isso custou ~120 ms de buffer na bancada (8 ms sem).
       const transceptorDoVideo = pc.addTransceiver(tela.mediaStreamTrack, {
         direction: 'sendonly',
-        streams: [fluxo],
+        streams: [new MediaStream()],
         sendEncodings: [atual ? { maxBitrate: atual.tetoKbps * 1000, maxFramerate: atual.fps } : {}],
       })
       preferirCodec(transceptorDoVideo, atual)
       const transceptorDoSom = pc.addTransceiver(viva(som) ? som.mediaStreamTrack : 'audio', {
         direction: 'sendonly',
-        streams: [fluxo],
+        streams: [new MediaStream()],
         sendEncodings: [{ maxBitrate: TETO_DO_SOM_BPS }],
       })
       const nova: Emissao = {
@@ -403,14 +416,17 @@ export function useConexaoDireta(sala: Room | null, versao: number, perfil: Perf
         temRemota: false,
         pendentes: [],
         encerrada: false,
+        receptor: null,
         video: null,
         audio: null,
         conferindo: false,
       }
       recepcao = nova
       nova.pc.ontrack = (evento) => {
-        if (evento.track.kind === 'video') nova.video = evento.track
-        else nova.audio = evento.track
+        if (evento.track.kind === 'video') {
+          nova.video = evento.track
+          nova.receptor = evento.receiver
+        } else nova.audio = evento.track
         publicar()
       }
       try {
@@ -562,6 +578,7 @@ export function useConexaoDireta(sala: Room | null, versao: number, perfil: Perf
       recepcao = null
       for (const resto of restos) resto?.pc.close()
       levadasAgora.clear()
+      receptoresAgora.clear()
       enviandoAgora = false
       trocarFaixas(SEM_DIRETA.faixas)
       setEstado(SEM_DIRETA)
