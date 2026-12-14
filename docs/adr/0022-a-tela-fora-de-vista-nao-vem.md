@@ -22,3 +22,7 @@ Camada menor para a miniatura não existe. O SDK do LiveKit publica a Tela VP9/A
 Numa bancada com 3 Telas VP9 e um espectador, o que chega caiu de 7,0 Mbps para 1,2 Mbps com a pilha escondida, e para zero com a aba escondida. A miniatura mostra o último quadro enquanto a pilha está escondida e volta ao vivo quando ela aparece. Mexer o mouse depois do respiro custa um quadro-chave por Tela da pilha.
 
 A afirmação de que "com SVC o SFU dá uma camada menor ao espectador lento" não vale para Telas: só há camadas temporais. Quem mexer no governador deve partir disso.
+
+## Revisão
+
+O ADR 0027 usa a mesma pausa para a Tela que chega pela conexão direta: ela fica pausada no SFU já, sem respiro e mesmo à vista.

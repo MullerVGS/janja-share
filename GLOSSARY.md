@@ -30,6 +30,8 @@ O janja-share permite compartilhar tela em salas que a turma reabre pelo mesmo l
 
 **Tela** — conteúdo visual publicado por uma Pessoa durante um Compartilhamento.
 
+**Conexão direta** — com só duas Pessoas na Sala, a Tela vai de um navegador ao outro sem passar pelo servidor; entrou mais alguém, ou ela não fechou, a Tela volta pelo servidor como sempre.
+
 **Palco** — a área principal de uma Sala, onde a chamada é mostrada: a grade, ou um Quadro em foco com a pilha.
 
 **Quadro** — o espaço do Palco ocupado por uma Tela ou por uma Pessoa (a câmera dela, se aberta, ou o avatar). Com Tela no ar, a Pessoa só é Quadro se abriu a câmera. A câmera não é Compartilhamento: só abre quando a Pessoa pede, e é aí que o navegador pede a permissão.
