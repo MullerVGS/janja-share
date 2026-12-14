@@ -134,6 +134,16 @@ describe('montarPalco: a tela pausada continua sendo quadro', () => {
     expect(palco.telas[0]?.redeFraca).toBe(true)
   })
 
+  it('a Tela que chega pela conexão direta vem marcada; a própria, nunca', () => {
+    const eu = participanteFalso('ana-a1b2', 'Ana', [publicacaoFalsa(Track.Source.ScreenShare)])
+    const bia = participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.ScreenShare)])
+    const palco = montarPalco(salaFalsa(eu, [bia]), undefined, undefined, undefined, new Set(['bia-x1y2', 'ana-a1b2']))
+    expect(palco.telas.map((tela) => [tela.chave, tela.direta ?? false])).toEqual([
+      ['tela:bia-x1y2', true],
+      ['tela:ana-a1b2', false],
+    ])
+  })
+
   it('a peça leva a conexão do dono, como o SFU a anuncia', () => {
     const eu = participanteFalso('ana-a1b2', 'Ana', [])
     const bia = { ...participanteFalso('bia-x1y2', 'Bia', [publicacaoFalsa(Track.Source.ScreenShare)]), connectionQuality: ConnectionQuality.Poor }
@@ -178,6 +188,12 @@ describe('estadoDoQuadro', () => {
     const encerrada = pecaEncerrada(tela({ publicacao: {} as Peca['publicacao'], temAudio: true, recepcao: 'congelada' }))
     expect(encerrada).toMatchObject({ chave: 'tela:bia', publicacao: undefined, temAudio: false, encerrada: true })
     expect(estadoDoQuadro(encerrada, CONECTADA)).toBe('terminou')
+  })
+
+  it('pela conexão direta, o dono fora do SFU e o cão de guarda do SFU não falam pela imagem', () => {
+    expect(estadoDoQuadro(tela({ direta: true, qualidade: ConnectionQuality.Lost, recepcao: 'congelada' }), CONECTADA)).toBe('aoVivo')
+    expect(estadoDoQuadro(tela({ direta: true, pausada: true }), CONECTADA)).toBe('pausada')
+    expect(estadoDoQuadro(tela({ direta: true, naoVejo: true }), CONECTADA)).toBe('naoVejo')
   })
 
   it('a própria tela não mostra a conexão do dono como alheia', () => {

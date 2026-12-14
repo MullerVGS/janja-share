@@ -19,6 +19,7 @@ import {
 } from './amostra'
 import { anotar, ultima, type Historico } from './historico'
 import { avaliarRecepcao, rearmarVigia, VIGIA_NOVO, type EstadoDaRecepcao, type Vigia } from '../sala/recepcao'
+import { chegaDireto, enviaDireto } from '../sala/useConexaoDireta'
 import {
   desempacotarPulso,
   desempacotarRelato,
@@ -174,7 +175,9 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
 
     let ativo = true
     try {
-      ativo = sender.getParameters().encodings?.[0]?.active !== false
+      // Sem faixa no sender é a conexão direta levando a Tela (ADR 0027): nada sobe ao SFU, e
+      // isso não é limitação de ninguém.
+      ativo = sender.getParameters().encodings?.[0]?.active !== false && sender.track !== null
     } catch {
       // Sender fechando: a leitura do encoding não importa mais.
     }
@@ -224,7 +227,9 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
       // governador de quem compartilha não ler o silêncio como rede ruim.
       const emPausa = remota.isEnabled === false
       const pausada = publicacao.isMuted || emPausa
-      const marcar = (amostra: AmostraDoEspectador) => (emPausa ? { ...amostra, emPausa } : amostra)
+      const direta = chegaDireto(identidade)
+      const marcar = (amostra: AmostraDoEspectador) =>
+        emPausa ? { ...amostra, emPausa, ...(direta ? { direta } : {}) } : amostra
       const receiver = (publicacao.track as RemoteTrack | undefined)?.receiver
 
       if (!receiver) {
@@ -299,7 +304,8 @@ export function criarColetor(sala: Room, aoMudar: (telemetria: Telemetria) => vo
   function pulsar(emissor: Historico<AmostraDoEmissor>) {
     if (emissor.length === 0) return
     const enviando = emissor.slice(-2).some((amostra) => (amostra.kbps ?? 0) > 0)
-    const redeFraca = sala.localParticipant.connectionQuality === ConnectionQuality.Poor
+    // Com a Tela indo direto o SFU não recebe bytes dela e marca a conexão como fraca à toa.
+    const redeFraca = sala.localParticipant.connectionQuality === ConnectionQuality.Poor && !enviaDireto()
     sala.localParticipant
       .publishData(empacotarPulso({ enviando, redeFraca }), { topic: TOPICO_DO_PULSO, reliable: false })
       .catch(() => {

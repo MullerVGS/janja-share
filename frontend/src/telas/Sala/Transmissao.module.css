@@ -37,6 +37,15 @@
   font-size: var(--texto-sm);
 }
 
+.direto {
+  margin: 0;
+  padding: var(--e2) var(--e3);
+  border: 1px solid color-mix(in srgb, var(--positivo-texto) 35%, transparent);
+  border-radius: var(--raio-md);
+  color: var(--positivo-texto);
+  font-size: var(--texto-sm);
+}
+
 .graficos {
   display: flex;
   flex-direction: column;

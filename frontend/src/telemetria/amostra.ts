@@ -76,6 +76,8 @@ export interface AmostraDoEspectador {
    * combinado, e a amostra não descreve a rede de ninguém.
    */
   emPausa?: boolean
+  /** A Tela chega pela conexão direta (ADR 0027); a pausa no SFU é por isso. */
+  direta?: boolean
 }
 
 /** Contadores acumulados da leitura anterior — só o que vira taxa na próxima. */

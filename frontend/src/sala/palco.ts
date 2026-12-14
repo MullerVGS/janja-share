@@ -51,6 +51,8 @@ export interface Peca {
   redeFraca?: boolean
   /** Esta pessoa escolheu não ver esta Tela: está desassinada, e volta com um clique. */
   naoVejo?: boolean
+  /** A imagem chega pela conexão direta (ADR 0027), não pelo SFU. */
+  direta?: boolean
   /**
    * A Tela saiu do ar enquanto estava em destaque. A peça fica no palco, sem imagem, até alguém
    * fechar o cartão ou a mesma pessoa voltar a compartilhar — quem desenha é que a cria.
@@ -123,6 +125,7 @@ export function montarPalco(
   recepcao?: ReadonlyMap<string, EstadoDaRecepcao>,
   naoVejo?: ReadonlySet<string>,
   redesFracas?: ReadonlySet<string>,
+  diretas?: ReadonlySet<string>,
 ): Palco {
   if (!sala) return PALCO_VAZIO
 
@@ -173,6 +176,7 @@ export function montarPalco(
         qualidade: participante.connectionQuality,
         naoVejo: !proprio && Boolean(naoVejo?.has(participante.identity)),
         redeFraca: !proprio && Boolean(redesFracas?.has(participante.identity)),
+        ...(!proprio && diretas?.has(participante.identity) ? { direta: true } : {}),
       }
       if (proprio) minhaTela = peca
       else telas.push(peca)
@@ -219,6 +223,9 @@ export function estadoDoQuadro(peca: Peca, minhaConexao: ConnectionState): Estad
   if (minhaConexao !== ConnectionState.Connected) return 'voceReconectando'
   if (peca.encerrada) return 'terminou'
   if (peca.naoVejo) return 'naoVejo'
+  // Pela conexão direta a imagem chega mesmo com o dono fora do SFU, e o cão de guarda do SFU
+  // não fala por ela.
+  if (peca.direta) return peca.pausada ? 'pausada' : 'aoVivo'
   if (!peca.proprio && peca.qualidade === ConnectionQuality.Lost) return 'donoReconectando'
   if (peca.pausada) return 'pausada'
   switch (peca.recepcao) {

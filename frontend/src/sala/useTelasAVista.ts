@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Track, type RemoteTrack, type RemoteTrackPublication, type Room } from 'livekit-client'
 import { foraDeVista, RESPIRO, type Vista } from './aVista'
 
+const SEM_LEVADAS: ReadonlySet<string> = new Set()
+
 /**
  * Pausa na assinatura a Tela alheia que não está à vista e a religa quando ela volta
  * (`aVista.ts`). Só mexe em Tela assinada: a que a pessoa deixou de ver é de `useDeixarDeVer`.
@@ -10,7 +12,13 @@ import { foraDeVista, RESPIRO, type Vista } from './aVista'
  * "Recarregar mídia") devolve o SFU ao padrão — mandando — enquanto o SDK continua lembrando o
  * pedido de pausa e não o repete. A faixa nova é o sinal de que o SFU esqueceu.
  */
-export function useTelasAVista(sala: Room | null, versao: number, vista: Vista): void {
+export function useTelasAVista(
+  sala: Room | null,
+  versao: number,
+  vista: Vista,
+  /** Quem tem a Tela chegando pela conexão direta (ADR 0027): no SFU ela fica pausada, já. */
+  levadas: ReadonlySet<string> = SEM_LEVADAS,
+): void {
   const pausarEm = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   const pedidoNaFaixa = useRef(new WeakMap<RemoteTrack, boolean>())
   // O relógio que venceu muda a regra: a próxima passada pausa quem já esperou o respiro.
@@ -45,6 +53,13 @@ export function useTelasAVista(sala: Room | null, versao: number, vista: Vista):
       if (!publicacao || !publicacao.isDesired) continue
       presentes.add(identidade)
 
+      // A imagem vem direto: no SFU a Tela não precisa de respiro nem de religada.
+      if (levadas.has(identidade)) {
+        esquecer(identidade)
+        pedir(publicacao, false)
+        continue
+      }
+
       const motivo = foraDeVista(identidade, regra)
       if (motivo === null) {
         esquecer(identidade)
@@ -68,7 +83,7 @@ export function useTelasAVista(sala: Room | null, versao: number, vista: Vista):
     }
     for (const identidade of relogios.keys()) if (!presentes.has(identidade)) esquecer(identidade)
     for (const identidade of vencidas.current) if (!presentes.has(identidade)) esquecer(identidade)
-  }, [sala, versao, foco, pilhaVisivel, abaVisivel, janelinha, venceu])
+  }, [sala, versao, foco, pilhaVisivel, abaVisivel, janelinha, venceu, levadas])
 
   // Outra Sala é outra sessão: os relógios da anterior não valem.
   useEffect(() => {

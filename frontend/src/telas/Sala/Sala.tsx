@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ConnectionState } from 'livekit-client'
+import { ConnectionQuality, ConnectionState } from 'livekit-client'
 import { gravarPreferencias, lerPreferencias } from '../../preferencias'
 import { trocarNaSala, type TipoDeDispositivo } from '../../sala/dispositivos'
 import { estadoDaConexao, PRESO_SEM_ROTA_MS } from '../../sala/estadoDaConexao'
@@ -62,6 +62,7 @@ import { DialogoConvite } from './DialogoConvite'
 import { EntradaDaSala } from './EntradaDaSala'
 import { Gaveta } from './Gaveta'
 import { AudioDaSala } from './Midia'
+import { useConexaoDireta } from '../../sala/useConexaoDireta'
 import { Palco } from './Palco'
 import { Qualidade } from './Qualidade'
 import { resumirTransmissao } from './resumo'
@@ -117,6 +118,8 @@ export function Sala() {
   const telemetria = useTelemetria(sala)
   const compartilhamento = useCompartilhamento(sala, telemetria.emissor, telemetria.espectadores)
   const { naoVejo, deixarDeVer, verDeNovo } = useDeixarDeVer(sala, versao)
+  // Sala de duas: a Tela vai de um navegador ao outro sem passar pelo SFU (ADR 0027).
+  const direta = useConexaoDireta(sala, versao, compartilhamento.ativo ? compartilhamento.perfilEfetivo : null)
   const salasNoAr = useSalasNoAr()
 
   // O chat vive aqui, e não dentro de <Chat>: fechar o painel desmontava o componente, o hook
@@ -152,13 +155,13 @@ export function Sala() {
   // Antes de conectar, o próprio participante ainda não tem nome nem identidade no `Room`: o nome
   // das credenciais vale até lá, para o próprio quadro não nascer anônimo.
   const palco = useMemo(() => {
-    const montado = montarPalco(sala, telemetria.recepcao, naoVejo, telemetria.redesFracas)
+    const montado = montarPalco(sala, telemetria.recepcao, naoVejo, telemetria.redesFracas, direta.levadas)
     const meu = credenciais?.nome ?? ''
     return {
       ...montado,
       pessoas: montado.pessoas.map((pessoa) => (pessoa.proprio && pessoa.nome === '' ? { ...pessoa, nome: meu } : pessoa)),
     }
-  }, [sala, versao, telemetria.recepcao, naoVejo, telemetria.redesFracas, credenciais?.nome])
+  }, [sala, versao, telemetria.recepcao, naoVejo, telemetria.redesFracas, direta.levadas, credenciais?.nome])
   const telasPublicadas = useMemo(() => chavesDasTelasPublicadas(sala), [sala, versao])
   // A Tela alheia que sai do ar em foco deixa o quadro dizendo que terminou, até alguém fechar,
   // olhar outro quadro ou a mesma pessoa voltar a compartilhar.
@@ -199,7 +202,11 @@ export function Sala() {
   const quemAssiste = [...telemetria.espectadores.values()]
     .filter((espectador) => !sumiu(espectador))
     .map((espectador) => espectador.nome)
-  const minhaQualidade = sala?.localParticipant.connectionQuality
+  // Com a Tela indo direto, o SFU vê a publicação sem bytes e marca a conexão como fraca: a medida
+  // dele não vale enquanto isso (ADR 0027).
+  const qualidadeNoSfu = sala?.localParticipant.connectionQuality
+  const minhaQualidade =
+    direta.enviandoPara && qualidadeNoSfu === ConnectionQuality.Poor ? ConnectionQuality.Unknown : qualidadeNoSfu
   const noArAquecido = useAquecido(compartilhamento.ativo ? 'no-ar' : null, AQUECIMENTO_MS)
   const avisoDaMinhaTela = compartilhamento.ativo
     ? avisoParaQuemCompartilha({ minha: minhaQualidade, assistindo: quemAssiste.length, aquecido: noArAquecido })
@@ -222,7 +229,7 @@ export function Sala() {
     pilhaVisivel: interfaceVisivel,
     abaVisivel,
     janelinha,
-  })
+  }, direta.levadas)
 
   const telasAntes = useRef<string[]>([])
   useEffect(() => {
@@ -628,10 +635,15 @@ export function Sala() {
         naoLidasNoChat={naoLidasNoChat}
         resumo={
           compartilhamento.ativo
-            ? resumirTransmissao(amostraDoEmissor, compartilhamento.relatorio, {
-                pedido: compartilhamento.perfil,
-                estado: compartilhamento.governador,
-              })
+            ? resumirTransmissao(
+                amostraDoEmissor,
+                compartilhamento.relatorio,
+                {
+                  pedido: compartilhamento.perfil,
+                  estado: compartilhamento.governador,
+                },
+                direta.enviandoPara ? nomeDe(direta.enviandoPara) : null,
+              )
             : null
         }
         qualidade={<Qualidade compartilhamento={compartilhamento} />}
@@ -641,6 +653,7 @@ export function Sala() {
             perfilEfetivo={compartilhamento.perfilEfetivo}
             decisoes={compartilhamento.governador.decisoes}
             nomeDe={nomeDe}
+            diretoPara={direta.enviandoPara}
           />
         }
         chat={<Chat chat={chat} nomeDaSala={nomeDaSala} />}

@@ -90,6 +90,7 @@ export function desempacotarRelato(dados: Uint8Array): Relato | null {
     redeMedida: booleano(campo.redeMedida) ?? false,
     protocolo: protocolo(campo.protocolo),
     ...(campo.emPausa === true ? { emPausa: true } : {}),
+    ...(campo.direta === true ? { direta: true } : {}),
   }
 }
 

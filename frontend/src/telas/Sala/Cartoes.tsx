@@ -151,7 +151,8 @@ export function ComoChega({ espectadores }: { espectadores: ReadonlyMap<string, 
                 <td>
                   {espectador.nome}
                   {apagado && <span className={estilos.sumiu}> · sumiu</span>}
-                  {!apagado && relato.emPausa && <span className={estilos.sumiu}> · fora de vista</span>}
+                  {!apagado && relato.direta && <span className={estilos.sumiu}> · direto</span>}
+                  {!apagado && relato.emPausa && !relato.direta && <span className={estilos.sumiu}> · fora de vista</span>}
                 </td>
                 <td>{relato.fpsDecodificado === null ? '—' : `${relato.fpsDecodificado} fps`}</td>
                 <td>{freezes(relato.freezes)}</td>

@@ -20,6 +20,8 @@ interface Props {
   decisoes: readonly DecisaoDoGovernador[]
   /** Nome de quem publica uma tela, pela identidade — a telemetria só conhece identidades. */
   nomeDe(identidade: string): string
+  /** Quem recebe a Tela pela conexão direta (ADR 0027), pela identidade; `null` é pelo SFU. */
+  diretoPara?: string | null
 }
 
 const fps = (valor: number) => `${valor} fps`
@@ -30,7 +32,7 @@ const linhas = (valor: number) => `${valor}p`
  * chega de cada tela que assisto. Nada aqui é guardado — é o retrato que existe enquanto a
  * sala está aberta, e o "Copiar JSON" é o jeito de levar o retrato para fora.
  */
-export function Transmissao({ telemetria, perfilEfetivo, decisoes, nomeDe }: Props) {
+export function Transmissao({ telemetria, perfilEfetivo, decisoes, nomeDe, diretoPara = null }: Props) {
   const emissor = ultima(telemetria.emissor)
   const recebidas = [...telemetria.recebidas]
 
@@ -43,7 +45,12 @@ export function Transmissao({ telemetria, perfilEfetivo, decisoes, nomeDe }: Pro
       {emissor && (
         <section className={estilos.secao} aria-label="Minha transmissão">
           <h3 className={estilos.subtitulo}>Minha transmissão</h3>
-          {!emissor.ativo && (
+          {diretoPara !== null && (
+            <p className={estilos.direto} role="status">
+              direto para {nomeDe(diretoPara)} — a tela vai de você para quem assiste, sem passar pelo servidor.
+            </p>
+          )}
+          {!emissor.ativo && diretoPara === null && (
             <p className={estilos.pausado} role="status">
               pausado: ninguém assistindo — o encoder volta sozinho quando alguém abrir a tela.
             </p>

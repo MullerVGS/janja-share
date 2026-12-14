@@ -33,6 +33,12 @@ describe('resumo da transmissão', () => {
     expect(resumo?.partes).toEqual(['—', '—', '— fps', '—'])
   })
 
+  it('com a Tela indo direto, o SFU sem bytes não é "ninguém assistindo"', () => {
+    const calado = { ...NO_AR, ativo: false }
+    expect(resumirTransmissao(calado, null, null, 'Bia')).toEqual({ partes: ['VP9'], estado: 'direto para Bia', tom: 'ok' })
+    expect(resumirTransmissao(calado, null, null)).toMatchObject({ estado: 'pausado: ninguém assistindo' })
+  })
+
   it('limitado por CPU ou banda é âmbar', () => {
     expect(resumirTransmissao({ ...NO_AR, limitadoPor: 'cpu' }, null, null)).toMatchObject({ estado: 'limitado pela CPU', tom: 'atencao' })
     expect(resumirTransmissao({ ...NO_AR, limitadoPor: 'banda' }, null, null)).toMatchObject({ estado: 'limitado pela banda', tom: 'atencao' })

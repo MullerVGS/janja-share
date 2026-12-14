@@ -23,8 +23,13 @@ export function resumirTransmissao(
   amostra: AmostraDoEmissor | null,
   relatorio: RelatorioDeAplicacao | null,
   governador: Governador | null,
+  /** O nome de quem recebe a Tela pela conexão direta (ADR 0027); o SFU fica sem bytes dela. */
+  diretoPara: string | null = null,
 ): Resumo | null {
   if (!amostra) return null
+  if (diretoPara !== null && !amostra.ativo) {
+    return { partes: [amostra.codec ?? '—'], estado: `direto para ${diretoPara}`, tom: 'ok' }
+  }
 
   const degrau = governador ? descreverDegrau(governador.pedido, governador.estado) : null
   const partes = [

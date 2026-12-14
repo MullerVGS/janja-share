@@ -3,6 +3,7 @@ import { Track, type RemoteAudioTrack, type Room, type TrackPublication } from '
 import { nomeDoParticipante } from '../../sala/palco'
 import type { ControleDeVolumes } from '../../sala/useVolumes'
 import { VOLUME_CHEIO, type TipoDeAudio } from '../../sala/volumes'
+import { useFaixaDireta } from '../../sala/useConexaoDireta'
 
 /**
  * Um `<video>` amarrado a uma faixa do LiveKit.
@@ -26,15 +27,24 @@ export function Video({
   const proprio = useRef<HTMLVideoElement>(null)
   const elementoDoVideo = referencia ?? proprio
   const faixa = publicacao?.track
+  // A Tela que chega pela conexão direta (ADR 0027) toma o lugar da do SFU no mesmo elemento.
+  const direta = useFaixaDireta(publicacao?.trackSid)
 
   useEffect(() => {
     const elemento = elementoDoVideo.current
-    if (!faixa || !elemento) return
+    if (!elemento) return
+    if (direta) {
+      elemento.srcObject = new MediaStream([direta])
+      return () => {
+        elemento.srcObject = null
+      }
+    }
+    if (!faixa) return
     faixa.attach(elemento)
     return () => {
       faixa.detach(elemento)
     }
-  }, [faixa, elementoDoVideo])
+  }, [faixa, direta, elementoDoVideo])
 
   return (
     <video
@@ -50,17 +60,29 @@ export function Video({
   )
 }
 
-function AudioDeUmaFaixa({ faixa, volume }: { faixa: RemoteAudioTrack; volume: number }) {
+function AudioDeUmaFaixa({ sid, faixa, volume }: { sid: string; faixa: RemoteAudioTrack; volume: number }) {
   const referencia = useRef<HTMLAudioElement>(null)
+  const direta = useFaixaDireta(sid)
 
   useEffect(() => {
     const elemento = referencia.current
     if (!elemento) return
+    if (direta) {
+      elemento.srcObject = new MediaStream([direta])
+      return () => {
+        elemento.srcObject = null
+      }
+    }
     faixa.attach(elemento)
     return () => {
       faixa.detach(elemento)
     }
-  }, [faixa])
+  }, [faixa, direta])
+
+  // O som direto não passa pelo SDK: o volume vai no elemento.
+  useEffect(() => {
+    if (direta && referencia.current) referencia.current.volume = volume / VOLUME_CHEIO
+  }, [direta, volume])
 
   // O volume é pedido à faixa, não ao elemento: o SDK o repassa a cada `<audio>` que ela anexar
   // daqui em diante, então a escolha atravessa uma reassinatura sem ninguém precisar lembrar.
@@ -100,7 +122,7 @@ export function AudioDaSala({ sala, volumes }: { sala: Room | null; volumes: Con
   return (
     <div hidden>
       {tocando.map(({ sid, faixa, volume }) => (
-        <AudioDeUmaFaixa key={sid} faixa={faixa} volume={volume} />
+        <AudioDeUmaFaixa key={sid} sid={sid} faixa={faixa} volume={volume} />
       ))}
     </div>
   )

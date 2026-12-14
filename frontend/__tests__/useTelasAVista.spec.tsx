@@ -102,4 +102,16 @@ describe('useTelasAVista', () => {
     rerender({ versao: 2, vista: FOCO_NA_BIA })
     expect(caio.emitTrackUpdate).toHaveBeenCalledTimes(1)
   })
+
+  it('a Tela que chega pela conexão direta fica pausada no SFU, já e mesmo à vista; sem ela, religa', () => {
+    const bia = tela()
+    const sala = salaCom({ bia })
+    const { rerender } = renderHook(({ levadas }) => useTelasAVista(sala, 0, FOCO_NA_BIA, levadas), {
+      initialProps: { levadas: new Set(['bia']) as ReadonlySet<string> },
+    })
+    expect(bia.isEnabled).toBe(false)
+
+    rerender({ levadas: new Set() })
+    expect(bia.isEnabled).toBe(true)
+  })
 })
