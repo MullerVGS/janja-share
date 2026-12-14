@@ -13,7 +13,7 @@ O ADR 0022 já para de mandar a Tela que ninguém vê. O que sobra na Sala de du
 
 ## Decisão
 
-- **Com duas Pessoas na Sala, a Tela vai de um navegador ao outro.** Quem compartilha abre uma `RTCPeerConnection` com a única outra Pessoa e manda por ela a Tela e o som dela, no mesmo fluxo (a sincronia de imagem e som fica com o navegador). A combinação (oferta, resposta, candidatos ICE, `pronto` e `fim`) viaja pelo data channel do LiveKit no tópico `conexao-direta`, endereçada só ao par. Cada lado manda a própria Tela: duas Telas, duas conexões.
+- **Com duas Pessoas na Sala, a Tela vai de um navegador ao outro.** Quem compartilha abre uma `RTCPeerConnection` com a única outra Pessoa e manda por ela a Tela e o som dela, em fluxos separados, como chegam pelo SFU: no mesmo fluxo o navegador segura a imagem para sincronizar com o som, e na bancada isso custou ~120 ms de buffer. A combinação (oferta, resposta, candidatos ICE, `pronto` e `fim`) viaja pelo data channel do LiveKit no tópico `conexao-direta`, endereçada só ao par. Cada lado manda a própria Tela: duas Telas, duas conexões.
 - **O SFU continua sendo a verdade da Sala.** Presença, voz, chat, telemetria e a publicação da Tela continuam lá. Quando a imagem chega pela conexão direta, quem assiste avisa (`pronto`) e pausa a assinatura da Tela e do som dela (a mesma pausa do ADR 0022). Quem compartilha tira a faixa do sender do SFU (`replaceTrack(null)`): a publicação segue no ar, sem mudo, e nada sobe para o servidor. Não é `pauseUpstream`, porque esse avisa mudo à Sala e a Tela apareceria pausada.
 - **Qualquer coisa fora do combinado volta ao SFU.** Entrar uma terceira Pessoa, a Tela sair do ar, alguém sair, "deixar de ver", a conexão cair (`failed`, ou `disconnected` por 2,5 s) ou a imagem não chegar em 12 s. Quem compartilha devolve a faixa ao sender do SFU, cuja primeira imagem é um quadro-chave, e quem assiste religa a assinatura. O par que falhou espera 5 min antes de tentar de novo; a terceira Pessoa saindo reabre na hora.
 - **Só STUN, sem TURN.** Relay seria o próprio servidor carregando a mídia. Quem não fecha direto (NAT simétrico, UDP bloqueado) fica no SFU, como sempre esteve. Os servidores STUN são públicos.
@@ -28,3 +28,7 @@ O ADR 0022 já para de mandar a Tela que ninguém vê. O que sobra na Sala de du
 - Agora existem dois caminhos de mídia para a Tela. A troca entre eles custa a religada da assinatura (~150 ms mais uma ida e volta) e um quadro-chave.
 - Com a Tela indo direto, quem compartilha não tem a medida do SFU sobre a própria conexão. A conexão direta tem controle de congestionamento próprio (o do WebRTC), mas ele não alimenta o governador.
 - Fechar uma aba à força deixa a Pessoa na Sala até o SFU notar a saída. A conexão direta só reabre depois disso.
+
+## Revisão
+
+O ADR 0028 troca a fonte da amostra de quem assiste pela conexão direta: o relato passa a trazer os números da rota direta, e cada minuto visto vira uma linha anônima no servidor.
