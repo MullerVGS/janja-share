@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { criarSala, entrarNaSala, type SalaNaLista } from '../src/api/salas'
@@ -107,11 +107,42 @@ describe('a coluna de salas', () => {
     )
   }
 
-  it('mostra a foto da Tela no ar de uma Sala pública', () => {
-    const { container } = render(
-      <ColunaDeSalas noAr={[comPrevia]} carregando={false} erro={null} salaAtual={null} aoEscolher={vi.fn()} />,
+  it('a foto da Tela no ar só aparece num popup com o mouse em cima de quem transmite', async () => {
+    const usuario = userEvent.setup()
+    const aoAssistir = vi.fn()
+    render(
+      <ColunaDeSalas noAr={[comPrevia]} carregando={false} erro={null} salaAtual={null} aoEscolher={vi.fn()} aoAssistir={aoAssistir} />,
     )
-    expect(container.querySelector('img')).toHaveAttribute('src', '/api/previas/abc')
+    expect(document.querySelector('img')).toBeNull()
+
+    await usuario.hover(screen.getByRole('button', { name: 'Assistir a tela de Bea' }))
+    const popup = screen.getByRole('dialog', { name: 'Prévia da tela de Bea' })
+    expect(popup.querySelector('img')).toHaveAttribute('src', '/api/previas/abc')
+
+    await usuario.click(screen.getByRole('button', { name: 'Assistir' }))
+    expect(aoAssistir).toHaveBeenCalledWith('cinema', expect.objectContaining({ nome: 'Bea' }))
+  })
+
+  it('o popup fecha quando o mouse sai, e não abre no toque', async () => {
+    render(
+      <ColunaDeSalas noAr={[comPrevia]} carregando={false} erro={null} salaAtual={null} aoEscolher={vi.fn()} aoAssistir={vi.fn()} />,
+    )
+    const linha = screen.getByRole('button', { name: 'Assistir a tela de Bea' }).closest('li')!
+
+    fireEvent.pointerEnter(linha, { pointerType: 'touch' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    vi.useFakeTimers()
+    try {
+      fireEvent.pointerEnter(linha, { pointerType: 'mouse' })
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      fireEvent.pointerLeave(linha, { pointerType: 'mouse' })
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('o dono abre o menu no botão direito e remove a Pessoa', async () => {

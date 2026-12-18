@@ -1,0 +1,84 @@
+/*
+ * O popup da prévia (ADR 0029): à direita da coluna, na altura de quem transmite. Uma foto a cada
+ * 30 s, sem vídeo; a troca não pisca, o navegador segura a anterior até a nova chegar.
+ */
+.previa {
+  position: fixed;
+  z-index: 60;
+  width: 320px;
+  max-width: calc(100vw - 16px);
+  overflow: hidden;
+  border-radius: var(--raio-lg);
+  background: var(--superficie-mais-alta);
+  box-shadow: var(--sombra-lg);
+  color: var(--texto);
+  animation: surgir 120ms ease-out;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .previa {
+    animation: none;
+  }
+}
+
+.foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  border: none;
+  background: #000;
+}
+
+button.foto {
+  cursor: pointer;
+}
+
+.foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rodape {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  padding: var(--e2) var(--e3);
+}
+
+.nome {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--texto-forte);
+  font-size: var(--texto-md);
+  font-weight: var(--peso-medio);
+}
+
+.aoVivo {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--ao-vivo);
+  color: #fff;
+  font-size: 11px;
+  font-weight: var(--peso-forte);
+  letter-spacing: 0.02em;
+  line-height: 16px;
+  text-transform: uppercase;
+}

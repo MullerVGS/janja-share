@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { mensagemDoErro } from '../../api/cliente'
 import { presentesDa, type SalaNaLista } from '../../api/salas'
 import { Avatar } from '../../ui/Avatar'
@@ -10,6 +10,7 @@ import {
   IconeSetaBaixo,
 } from '../../ui/Icone'
 import { useGatilhosDoMenu } from './MenuDaPessoa'
+import { PreviaFlutuante } from './PreviaFlutuante'
 import type { PessoaNaColuna, SalaAtual } from './tipos'
 import estilos from './ColunaDeSalas.module.css'
 
@@ -61,23 +62,63 @@ function linhasDa(noAr: SalaNaLista[] | undefined, salaAtual: SalaAtual | null):
   return publicas.map((linha, indice) => (indice === naLista ? atual : linha))
 }
 
+/** Quanto o popup espera antes de fechar: dá tempo de levar o ponteiro da linha até ele. */
+const CARENCIA_DO_POPUP_MS = 150
+
+/**
+ * O popup da prévia abre com o ponteiro (só mouse, não toque) ou o foco do teclado na linha, e
+ * fecha com uma carência curta, para que o caminho da linha até o popup não o feche.
+ */
+function usePopupDaPrevia(ativo: boolean) {
+  const [aberto, setAberto] = useState(false)
+  const fechamento = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const cancelar = () => clearTimeout(fechamento.current)
+  const abrir = () => {
+    cancelar()
+    setAberto(true)
+  }
+  const fechar = () => {
+    cancelar()
+    fechamento.current = setTimeout(() => setAberto(false), CARENCIA_DO_POPUP_MS)
+  }
+  const fecharJa = () => {
+    cancelar()
+    setAberto(false)
+  }
+  useEffect(() => cancelar, [])
+  useEffect(() => {
+    if (!ativo) setAberto(false)
+  }, [ativo])
+  return { aberto: ativo && aberto, abrir, fechar, fecharJa }
+}
+
 function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssistir?: () => void }) {
   const gatilhos = useGatilhosDoMenu(
     pessoa.identidade && !pessoa.proprio ? { identidade: pessoa.identidade, nome: pessoa.nome } : null,
   )
-  // A foto da Tela no ar, nas Salas públicas de fora (ADR 0026): quem passa vê o que está
-  // passando antes de entrar. Clicar nela é o mesmo que clicar em "Ao vivo".
-  const previa = pessoa.aoVivo && pessoa.previa && (
-    <button
-      type="button"
-      className={estilos.previa}
-      tabIndex={-1}
-      aria-hidden="true"
-      disabled={!aoAssistir}
-      onClick={aoAssistir}
-    >
-      <img src={`/api/previas/${encodeURIComponent(pessoa.previa)}`} alt="" loading="lazy" decoding="async" />
-    </button>
+  // A foto da Tela no ar, nas Salas públicas de fora (ADR 0026), só num popup com o ponteiro em
+  // cima de quem transmite, como no Discord (ADR 0029). Clicar nela é o mesmo que "Ao vivo".
+  const temPrevia = Boolean(pessoa.aoVivo && pessoa.previa)
+  const popup = usePopupDaPrevia(temPrevia)
+  const linha = useRef<HTMLLIElement>(null)
+  const eventosDaLinha = temPrevia
+    ? {
+        onPointerEnter: (evento: PointerEvent) => evento.pointerType === 'mouse' && popup.abrir(),
+        onPointerLeave: popup.fechar,
+        onFocus: popup.abrir,
+        onBlur: popup.fechar,
+        onKeyDown: (evento: KeyboardEvent) => evento.key === 'Escape' && popup.fecharJa(),
+      }
+    : {}
+  const previa = popup.aberto && pessoa.previa && (
+    <PreviaFlutuante
+      ancora={linha}
+      nome={pessoa.nome}
+      previa={pessoa.previa}
+      aoAssistir={aoAssistir}
+      aoEntrar={popup.abrir}
+      aoSair={popup.fechar}
+    />
   )
   const conteudo = (
     <>
@@ -110,12 +151,12 @@ function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssist
   if (pessoa.aoVivo && !pessoa.proprio && aoAssistir) {
     const rotulo = `Assistir a tela de ${pessoa.nome}`
     return (
-      <li className={estilos.pessoa} {...gatilhos}>
+      <li ref={linha} className={estilos.pessoa} {...gatilhos} {...eventosDaLinha}>
         <button
           type="button"
           className={estilos.conteudoDaPessoa}
           aria-label={rotulo}
-          title={rotulo}
+          title={temPrevia ? undefined : rotulo}
           onClick={aoAssistir}
         >
           {conteudo}
@@ -125,7 +166,7 @@ function PessoaDaSala({ pessoa, aoAssistir }: { pessoa: PessoaNaColuna; aoAssist
     )
   }
   return (
-    <li className={estilos.pessoa} {...gatilhos}>
+    <li ref={linha} className={estilos.pessoa} {...gatilhos} {...eventosDaLinha}>
       <span className={estilos.conteudoDaPessoa}>{conteudo}</span>
       {previa}
     </li>
@@ -142,7 +183,7 @@ export function ColunaDeSalas({ noAr, carregando, erro, salaAtual, aoEscolher, a
   const linhas = linhasDa(noAr, salaAtual)
 
   return (
-    <div className={estilos.coluna}>
+    <div className={estilos.coluna} data-coluna-de-salas>
       <header className={estilos.cabecalho}>
         <span className={estilos.titulo}>janja-share</span>
         <IconeSetaBaixo tamanho={16} />
