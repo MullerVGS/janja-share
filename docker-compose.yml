@@ -19,7 +19,7 @@ services:
     networks: [default, borda]
 
   livekit:
-    image: livekit/livekit-server:v1.13.5
+    image: livekit/livekit-server:v1.14.1
     container_name: ${NOME:-janja-share}-livekit
     restart: unless-stopped
     command: ["--config", "/etc/livekit.yaml"]
